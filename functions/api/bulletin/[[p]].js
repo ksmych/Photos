@@ -12,7 +12,7 @@ const HEAD = { 'X-Robots-Tag': 'noindex, noimageindex, noarchive' };
 function out(body, status = 200, extra = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600', ...HEAD, ...extra },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', ...HEAD, ...extra },
   });
 }
 
@@ -70,7 +70,7 @@ function titleOf(page) {
 
 export async function onRequestGet(context) {
   const { env, request, params } = context;
-  if (!env.NOTION_TOKEN || !env.NOTION_BULLETIN_DB) return out({ bulletin: null }, 200, { 'Cache-Control': 'no-store' });
+  if (!env.NOTION_TOKEN || !env.NOTION_BULLETIN_DB) return out({ bulletin: null, reason: '설정 없음: NOTION_TOKEN 또는 NOTION_BULLETIN_DB 변수가 이 배포에 없음' }, 200, { 'Cache-Control': 'no-store' });
 
   const cache = caches.default;
   const key = new Request(new URL(request.url).toString(), { method: 'GET' });
@@ -97,7 +97,7 @@ export async function onRequestGet(context) {
         if (list.length) { page = p; break; }
       }
       if (!page) {
-        res = out({ bulletin: null });
+        return out({ bulletin: null, reason: `'홈페이지 공개'에 체크된 주보(파일 포함)가 없음 (체크된 줄 ${sorted.length}개)` }, 200, { 'Cache-Control': 'no-store' });
       } else {
         const date = dateOf(page) || null;
         const id = page.id.replace(/-/g, '');
@@ -119,7 +119,11 @@ export async function onRequestGet(context) {
     }
   } catch (err) {
     console.error(err);
-    return out({ bulletin: null, error: true }, 200, { 'Cache-Control': 'no-store' });
+    const m = String(err && err.message || err);
+    const why = /notion 401/.test(m) ? '노션 열쇠(NOTION_TOKEN)가 맞지 않음'
+      : /notion 404/.test(m) ? '노션 표를 찾지 못함: 표가 "교회 홈페이지" 연결에 연결되지 않았거나 NOTION_BULLETIN_DB 값이 다름'
+      : /notion 400/.test(m) ? '노션 표 칸 이름이 맞지 않음(홈페이지 공개)' : m;
+    return out({ bulletin: null, error: true, reason: why }, 200, { 'Cache-Control': 'no-store' });
   }
   context.waitUntil(cache.put(key, res.clone()));
   return res;
