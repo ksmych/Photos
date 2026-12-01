@@ -128,7 +128,12 @@
     .bulletin .more { margin-top: 1rem; min-height: 44px; font-size: 0.9rem; font-weight: 500; }
     .bulletin img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
     .bulletin .pdf { display: inline-block; padding: 0.8rem 1.2rem; border: 1px solid var(--line); border-radius: 8px; font-size: 1.05rem; }
-    @media (min-width: 900px) { .bulletin .pages { grid-template-columns: 1fr 1fr; } }
+    .bulletin .viewer { max-width: 640px; }
+    .bulletin .viewer a { display: block; }
+    .bulletin .nav { display: flex; align-items: center; justify-content: center; gap: 1.2rem; margin-top: 0.7rem; }
+    .bulletin .nav button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--text); font-size: 1.8rem; line-height: 1; cursor: pointer; }
+    .bulletin .nav button:disabled { opacity: 0.3; cursor: default; }
+    .bulletin .nav span { font-size: 1rem; color: var(--muted); min-width: 3.5em; text-align: center; }
     footer { background: #fff; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.95rem; line-height: 1.9; }
     footer .inner { max-width: 1200px; margin: 0 auto; padding: 1.6rem 16px 2rem; }
     footer strong { color: var(--text); }
@@ -253,17 +258,58 @@ fetch('/api/bulletin').then(r => r.ok ? r.json() : null).then(d => {
       fetch('/api/bulletin/page/' + b.id).then(r => r.json()).then(p => {
         pages.textContent = '';
         if (!p.files || !p.files.length) { pages.textContent = '주보 파일이 없습니다.'; return; }
-        p.files.forEach((f, i) => {
+        const imgs = p.files.filter(f => f.kind !== 'pdf');
+        p.files.filter(f => f.kind === 'pdf').forEach(f => {
           const a = document.createElement('a');
-          a.href = f.src; a.target = '_blank'; a.rel = 'noopener';
-          if (f.kind === 'pdf') { a.className = 'pdf'; a.textContent = '주보 보기 (PDF)'; }
-          else { const img = document.createElement('img'); img.src = f.src; img.alt = when + ' ' + (i + 1) + '면'; a.appendChild(img); }
+          a.href = f.src; a.target = '_blank'; a.rel = 'noopener'; a.className = 'pdf'; a.textContent = '주보 보기 (PDF)';
           pages.appendChild(a);
         });
+        if (imgs.length) pages.prepend(viewer(imgs, when));
       }).catch(() => { pages.textContent = '주보를 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'; delete pages.dataset.loaded; });
     });
     li.appendChild(det);
     return li;
+  }
+  function viewer(imgs, when) {
+    const wrap = document.createElement('div');
+    wrap.className = 'viewer';
+    const frame = document.createElement('a');
+    frame.target = '_blank'; frame.rel = 'noopener';
+    const img = document.createElement('img');
+    frame.appendChild(img);
+    const bar = document.createElement('div');
+    bar.className = 'nav';
+    const prev = document.createElement('button');
+    const next = document.createElement('button');
+    const num = document.createElement('span');
+    prev.type = next.type = 'button';
+    prev.textContent = '‹'; next.textContent = '›';
+    prev.setAttribute('aria-label', '앞면'); next.setAttribute('aria-label', '다음 면');
+    bar.append(prev, num, next);
+    wrap.append(frame, bar);
+    let at = 0;
+    function go(i) {
+      at = Math.max(0, Math.min(imgs.length - 1, i));
+      img.src = imgs[at].src; frame.href = imgs[at].src;
+      img.alt = when + ' ' + (at + 1) + '면';
+      num.textContent = (at + 1) + ' / ' + imgs.length;
+      prev.disabled = at === 0; next.disabled = at === imgs.length - 1;
+    }
+    prev.addEventListener('click', () => go(at - 1));
+    next.addEventListener('click', () => go(at + 1));
+    if (imgs.length < 2) bar.hidden = true;
+    imgs.slice(1).forEach(f => { const pre = new Image(); pre.src = f.src; });
+    let x0 = null, y0 = 0, swiped = false;
+    frame.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; swiped = false; }, { passive: true });
+    frame.addEventListener('touchend', e => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { swiped = true; go(at + (dx < 0 ? 1 : -1)); }
+    });
+    frame.addEventListener('click', e => { if (swiped) { e.preventDefault(); swiped = false; } });
+    go(0);
+    return wrap;
   }
   function showMore(n) {
     list.slice(shown, shown + n).forEach(b => ul.appendChild(item(b)));
