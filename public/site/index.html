@@ -13,7 +13,7 @@
   <link rel="icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&family=Nanum+Brush+Script&family=Noto+Serif+KR:wght@400&display=swap" rel="stylesheet">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -50,25 +50,27 @@
     a { color: var(--primary); }
 
     .site-header { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
-    .site-header .inner { max-width: 1100px; margin: 0 auto; min-height: 64px; padding: 0 16px; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
-    .logo { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.55rem 0; color: var(--primary); text-decoration: none; }
+    .site-header .inner { max-width: 1200px; margin: 0 auto; min-height: 72px; padding: 0 16px; display: flex; align-items: center; gap: 1rem; }
+    .logo { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; min-width: 0; padding: 0.55rem 0; color: var(--primary); text-decoration: none; }
     .logo img { height: 40px; width: auto; flex-shrink: 0; }
     .logo .name { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.5px; white-space: nowrap; }
     .logo .bar { color: var(--line); font-weight: 400; }
     .logo .motto { font-size: 0.9rem; color: var(--text); word-break: keep-all; }
     @media (max-width: 759px) { .logo .bar { display: none; } .logo .motto { flex-basis: 100%; font-size: 0.85rem; margin-top: -0.3rem; } }
-    nav { margin-left: auto; display: none; gap: 0.3rem; }
+    nav { margin-left: auto; display: none; gap: 0.3rem; flex-shrink: 0; }
     nav a { text-decoration: none; color: var(--text); font-size: 0.9rem; padding: 0.35rem 0.6rem; border-radius: 6px; }
     nav a:hover { color: var(--accent); }
     @media (min-width: 760px) { nav { display: flex; } }
+    @media (min-width: 760px) and (max-width: 1099px) { .logo .bar, .logo .motto { display: none; } }
 
-    .hero { background: var(--primary); color: #fff; text-align: center; padding: clamp(3rem, 9vw, 6rem) 16px; }
-    .hero h1 { font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -1px; line-height: 1.3; }
-    .hero p { font-size: 1.05rem; margin-top: 0.6rem; opacity: 0.92; }
-    .hero .verse { margin-top: 1.6rem; font-size: 1.15rem; font-weight: 700; opacity: 0.95; }
-    .hero .verse .year { display: inline-block; font-size: 0.8rem; font-weight: 400; letter-spacing: 2px; opacity: 0.8; margin-bottom: 0.2rem; }
+    .hero { max-width: 1200px; margin: 1.2rem auto 0; padding: 0 16px; }
+    .hero .pic { background: #dfe3da url(hero-bg.jpg) center / cover; border-radius: 4px; min-height: clamp(260px, 42vw, 480px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2.5rem 1.2rem; }
+    .hero .year { font-size: 0.85rem; letter-spacing: 3px; color: #5b6158; margin-bottom: 0.6rem; }
+    .hero .verse { font-family: 'Nanum Brush Script', cursive; font-size: clamp(3rem, 8.5vw, 5.6rem); line-height: 1.15; color: #23271f; font-weight: 400; word-break: keep-all; }
+    .hero .ref { font-family: 'Noto Serif KR', serif; font-size: clamp(1rem, 2.2vw, 1.3rem); color: #3c4139; margin-top: 1.1rem; }
 
-    main { max-width: 1100px; margin: 0 auto; padding: 0 16px 3rem; }
+    main { max-width: 1200px; margin: 0 auto; padding: 0 16px 3rem; }
     section { padding-top: 2.6rem; scroll-margin-top: 70px; }
     h2 { font-size: 1.45rem; color: var(--primary); margin-bottom: 1rem; padding-bottom: 0.4rem; border-bottom: 3px solid var(--primary); display: inline-block; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.4rem 1.3rem; }
@@ -106,7 +108,7 @@
     .photos-link span { color: var(--muted); }
 
     footer { background: #fff; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; line-height: 1.9; }
-    footer .inner { max-width: 1100px; margin: 0 auto; padding: 1.6rem 16px 2rem; }
+    footer .inner { max-width: 1200px; margin: 0 auto; padding: 1.6rem 16px 2rem; }
     footer strong { color: var(--text); }
   </style>
 </head>
@@ -122,11 +124,11 @@
   </nav>
 </div></header>
 
-<div class="hero">
-  <h1>경산목양교회</h1>
-  <p>하나님을 기쁘시게 하며, 이웃과 행복을 나누는 교회</p>
-  <p class="verse"><span class="year">2026년 표어 말씀</span><br>“주 너의 하나님을 사랑하라!” (마태복음 22장 37절)</p>
-</div>
+<div class="hero"><div class="pic">
+  <p class="year">2026년 표어 말씀</p>
+  <h1 class="verse">주 너의 하나님을 사랑하라!</h1>
+  <p class="ref">마태복음 22장 37절</p>
+</div></div>
 
 <main>
   <section id="about" class="greeting">
