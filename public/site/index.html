@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>경산목양교회</title>
-  <meta name="description" content="경북 경산시 백양로35길 12에 있는 경산목양교회 홈페이지입니다. 교회 소개, 오시는 길, 사진첩을 안내합니다.">
+  <meta name="description" content="경북 경산시 백양로35길 12에 있는 경산목양교회 홈페이지입니다. 교회 소개, 예배 안내, 오시는 길, 사진첩을 안내합니다.">
   <meta property="og:title" content="경산목양교회">
   <meta property="og:description" content="경북 경산시 백양로35길 12 · 담임목사 서민성 · (053)802-9119">
   <meta property="og:type" content="website">
@@ -69,6 +69,14 @@
     .greeting p + p { margin-top: 0.9rem; }
     .sign { margin-top: 1.3rem; text-align: right; font-weight: 700; }
 
+    .worship { width: 100%; border-collapse: collapse; }
+    .worship th, .worship td { padding: 0.85rem 0.3rem; border-bottom: 1px solid var(--line); text-align: left; font-size: 1.05rem; }
+    .worship tr:last-child th, .worship tr:last-child td { border-bottom: 0; }
+    .worship th { font-weight: 400; color: var(--text); }
+    .worship td { font-weight: 700; color: var(--primary); text-align: right; white-space: nowrap; }
+    .worship .group td, .worship .group th { padding-top: 1.3rem; }
+    .note { color: var(--muted); font-size: 0.9rem; margin-top: 0.8rem; }
+
     .info { display: grid; grid-template-columns: 1fr; gap: 0; }
     .info div { display: flex; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
     .info div:last-child { border-bottom: 0; }
@@ -101,6 +109,7 @@
   <a class="logo" href="/">경산목양교회</a>
   <nav aria-label="바로 가기">
     <a href="#about">교회 소개</a>
+    <a href="#worship">예배 안내</a>
     <a href="#info">교회 정보</a>
     <a href="#map">오시는 길</a>
     <a href="https://photos.ksmych.org/">사진첩</a>
@@ -124,6 +133,20 @@
     </div>
   </section>
 
+  <section id="worship">
+    <h2>예배 안내</h2>
+    <div class="card">
+      <table class="worship">
+        <tr><th>주일 오전 예배</th><td>오전 11:00</td></tr>
+        <tr><th>오후 찬양 예배</th><td>오후 2:00</td></tr>
+        <tr><th>수요 예배</th><td>오후 8:00</td></tr>
+        <tr><th>새벽 기도회</th><td>매일 오전 5:00</td></tr>
+        <tr class="group"><th>유초등부 (주일)</th><td>오전 9:00</td></tr>
+        <tr><th>중고등부 (주일)</th><td>오전 9:00</td></tr>
+      </table>
+    </div>
+  </section>
+
   <section id="info">
     <h2>교회 정보</h2>
     <div class="card">
@@ -143,6 +166,7 @@
     <div class="card">
       <dl class="info">
         <div><dt>주소</dt><dd>경상북도 경산시 백양로35길 12</dd></div>
+        <div><dt>가까운 곳</dt><dd>사동초등학교, 부영5차아파트 근처 (경산우체국에서 한의대학교 방향)</dd></div>
         <div><dt>문의</dt><dd><a href="tel:0538029119">(053) 802-9119</a></dd></div>
       </dl>
       <div class="btns">
