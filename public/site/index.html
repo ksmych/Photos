@@ -220,7 +220,7 @@
   </section>
 
   <section id="photos">
-    <h2><a href="https://photos.ksmych.org/" style="color:inherit;text-decoration:none">우리들의 이야기(사진첩) 바로가기</a></h2>
+    <h2><a href="https://photos.ksmych.org/#featured" style="color:inherit;text-decoration:none">우리들의 이야기 (사진첩) 바로가기</a></h2>
     <div class="film" id="film" hidden>
       <div class="frames" id="frames"></div>
     </div>
@@ -338,14 +338,14 @@ fetch('/api/bulletin').then(r => r.ok ? r.json() : null).then(d => {
 }).catch(() => {});
 </script>
 <script>
-// 필름 띠: 사진첩 메인에 걸렸던 앨범 대표 사진 (왼쪽이 가장 최근). 누르면 사진첩 첫 화면으로. 못 받아 오면 띠를 숨기고 바로가기만 보입니다.
+// 필름 띠: 사진첩 메인에 걸렸던 앨범 대표 사진 (왼쪽이 가장 최근). 누르면 사진첩 첫 화면의 메인 슬라이드(#featured)로. 못 받아 오면 띠를 숨기고 바로가기만 보입니다.
 fetch('/api/filmstrip').then(r => r.ok ? r.json() : null).then(d => {
   const list = (d && d.albums) || [];
   if (!list.length) return;
   const box = document.getElementById('frames');
   list.forEach(a => {
     const link = document.createElement('a');
-    link.href = 'https://photos.ksmych.org/';
+    link.href = 'https://photos.ksmych.org/#featured';
     const img = document.createElement('img');
     img.src = '/img/thumb/' + encodeURIComponent(a.cover); img.alt = ''; img.loading = 'lazy';
     const name = document.createElement('span');
