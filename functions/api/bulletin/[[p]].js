@@ -36,6 +36,22 @@ const isPublic = page => !!(prop(page, CHECK) && prop(page, CHECK).checkbox);
 const filesOf = page => ((FILES.map(n => prop(page, n)).find(p => p && p.files) || {}).files || [])
   .map(f => ({ name: f.name || '', url: f.type === 'external' ? f.external.url : f.file && f.file.url }))
   .filter(f => f.url);
+// '파일과 미디어' 칸이 비어 있으면 페이지 본문에 넣은 그림·PDF를 씁니다.
+async function pageFiles(env, page) {
+  const own = filesOf(page);
+  if (own.length) return own;
+  const data = await notion(env, `/blocks/${page.id}/children?page_size=50`);
+  return (data.results || [])
+    .filter(b => (b.type === 'image' || b.type === 'pdf' || b.type === 'file') && b[b.type])
+    .map(b => {
+      const v = b[b.type];
+      const url = v.type === 'external' ? v.external.url : v.file && v.file.url;
+      const name = v.name || decodeURIComponent(((url || '').split('?')[0].split('/').pop()) || '');
+      return { name: b.type === 'pdf' && !/\.pdf$/i.test(name) ? name + '.pdf' : name, url };
+    })
+    .filter(f => f.url);
+}
+
 const kindOf = name => (/\.pdf($|\?)/i.test(name) ? 'pdf' : 'image');
 
 function dateOf(page) {
@@ -73,21 +89,27 @@ export async function onRequestGet(context) {
           page_size: 20,
         }),
       });
-      const page = (data.results || []).filter(p => filesOf(p).length)
-        .sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
+      const sorted = (data.results || []).sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
+      let page = null;
+      let list = [];
+      for (const p of sorted.slice(0, 5)) {
+        list = await pageFiles(env, p);
+        if (list.length) { page = p; break; }
+      }
       if (!page) {
         res = out({ bulletin: null });
       } else {
         const date = dateOf(page) || null;
         const id = page.id.replace(/-/g, '');
-        const files = filesOf(page).map((f, i) => ({ name: f.name, kind: kindOf(f.name || f.url), src: `/api/bulletin/file/${id}/${i}` }));
+        const files = list.map((f, i) => ({ name: f.name, kind: kindOf(f.name || f.url), src: `/api/bulletin/file/${id}/${i}` }));
         res = out({ bulletin: { date, title: titleOf(page), files } });
       }
     } else if (parts[0] === 'file' && /^[0-9a-f]{32}$/.test(parts[1] || '') && /^\d{1,2}$/.test(parts[2] || '')) {
       const page = await notion(env, `/pages/${parts[1]}`);
       const parent = page.parent && page.parent.database_id ? page.parent.database_id.replace(/-/g, '') : '';
-      const f = filesOf(page)[Number(parts[2])];
-      if (parent !== env.NOTION_BULLETIN_DB.replace(/-/g, '') || !isPublic(page) || !f) return new Response('없음', { status: 404 });
+      if (parent !== env.NOTION_BULLETIN_DB.replace(/-/g, '') || !isPublic(page)) return new Response('없음', { status: 404 });
+      const f = (await pageFiles(env, page))[Number(parts[2])];
+      if (!f) return new Response('없음', { status: 404 });
       const file = await fetch(f.url);
       if (!file.ok) return new Response('없음', { status: 404 });
       const type = file.headers.get('Content-Type') || (kindOf(f.name || f.url) === 'pdf' ? 'application/pdf' : 'image/jpeg');
