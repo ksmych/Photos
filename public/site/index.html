@@ -218,7 +218,7 @@
   © 2026 경산목양교회
 </div></footer>
 <script>
-// 노션 '주보' 표에 공개로 올린 최신 주보를 보여 줍니다. 없으면 기본 소식을 그대로 둡니다.
+// 노션에서 '홈페이지 공개'로 체크한 최신 주보를 보여 줍니다. 없으면 기본 소식을 그대로 둡니다.
 fetch('/api/bulletin').then(r => r.ok ? r.json() : null).then(d => {
   const b = d && d.bulletin;
   if (!b || !b.files || !b.files.length) return;

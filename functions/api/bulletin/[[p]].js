@@ -1,9 +1,10 @@
-// 주보: 노션 '주보' 표에서 '공개'에 체크된 가장 최근 주보를 꺼내 대문에 보여 줍니다.
+// 주보: 노션 교회사역_DB에서 '홈페이지 공개'에 체크된 가장 최근 주보를 꺼내 대문에 보여 줍니다.
 //   GET /api/bulletin                → { date, title, files: [{ name, kind, src }] }
 //   GET /api/bulletin/file/<쪽ID>/<n> → n번째 주보 파일(사진 또는 PDF)
 // 노션 파일 주소는 1시간이면 만료되므로, 매번 노션에서 새 주소를 받아 대신 전해 줍니다.
 // 필요한 설정(Cloudflare Pages 변수): NOTION_TOKEN(비밀), NOTION_BULLETIN_DB(표 ID)
-// 노션 표의 칸 이름: 날짜(날짜), 주보(파일), 공개(체크박스). 제목 칸 이름은 무엇이든 됩니다.
+// 노션 표(교회사역_DB): 제목 "20260104경산목양주보"처럼 날짜로 시작, 파일 칸 '파일과 미디어',
+// 체크 칸 '홈페이지 공개'. 체크한 줄만 대문에 나옵니다. (날짜 칸이 따로 있으면 그것을 먼저 씁니다)
 
 const NOTION = 'https://api.notion.com/v1';
 const HEAD = { 'X-Robots-Tag': 'noindex, noimageindex, noarchive' };
@@ -29,11 +30,20 @@ async function notion(env, path, init = {}) {
 }
 
 const prop = (page, name) => page.properties && page.properties[name];
-const isPublic = page => !!(prop(page, '공개') && prop(page, '공개').checkbox);
-const filesOf = page => ((prop(page, '주보') && prop(page, '주보').files) || [])
+const CHECK = '홈페이지 공개';
+const FILES = ['파일과 미디어', '주보'];
+const isPublic = page => !!(prop(page, CHECK) && prop(page, CHECK).checkbox);
+const filesOf = page => ((FILES.map(n => prop(page, n)).find(p => p && p.files) || {}).files || [])
   .map(f => ({ name: f.name || '', url: f.type === 'external' ? f.external.url : f.file && f.file.url }))
   .filter(f => f.url);
 const kindOf = name => (/\.pdf($|\?)/i.test(name) ? 'pdf' : 'image');
+
+function dateOf(page) {
+  const d = prop(page, '날짜');
+  if (d && d.date && d.date.start) return d.date.start.slice(0, 10);
+  const m = titleOf(page).match(/^(\d{4})(\d{2})(\d{2})/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : (page.created_time || '').slice(0, 10);
+}
 
 function titleOf(page) {
   for (const p of Object.values(page.properties || {})) {
@@ -58,16 +68,17 @@ export async function onRequestGet(context) {
       const data = await notion(env, `/databases/${env.NOTION_BULLETIN_DB}/query`, {
         method: 'POST',
         body: JSON.stringify({
-          filter: { property: '공개', checkbox: { equals: true } },
-          sorts: [{ property: '날짜', direction: 'descending' }],
-          page_size: 5,
+          filter: { property: CHECK, checkbox: { equals: true } },
+          sorts: [{ timestamp: 'created_time', direction: 'descending' }],
+          page_size: 20,
         }),
       });
-      const page = (data.results || []).find(p => filesOf(p).length);
+      const page = (data.results || []).filter(p => filesOf(p).length)
+        .sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
       if (!page) {
         res = out({ bulletin: null });
       } else {
-        const date = prop(page, '날짜') && prop(page, '날짜').date ? prop(page, '날짜').date.start : null;
+        const date = dateOf(page) || null;
         const id = page.id.replace(/-/g, '');
         const files = filesOf(page).map((f, i) => ({ name: f.name, kind: kindOf(f.name || f.url), src: `/api/bulletin/file/${id}/${i}` }));
         res = out({ bulletin: { date, title: titleOf(page), files } });
