@@ -20,6 +20,9 @@ export async function onRequest(context) {
     return Response.redirect('https://photos.ksmych.org/', 302);
   }
 
+  // 주보는 대문에서도 꺼내 갈 수 있게 열어 둡니다.
+  if (url.pathname === '/api/bulletin' || url.pathname.startsWith('/api/bulletin/')) return context.next();
+
   // 대문 사이트의 파일만 꺼내 줍니다. (사진첩의 관리·올리기 화면, API 는 이 주소에서 열리지 않음)
   const path = url.pathname === '/' || url.pathname === '/index.html' ? '/site/' : '/site' + url.pathname;
   const res = await context.env.ASSETS.fetch(new URL(path + url.search, url.origin));

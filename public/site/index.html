@@ -120,6 +120,11 @@
     .news li:last-child { border-bottom: 0; }
     .news .date { flex: 0 0 6.5rem; color: var(--muted); }
     .news .title { word-break: keep-all; }
+    .bulletin h3 { font-size: 1.15rem; margin-bottom: 0.9rem; }
+    .bulletin .pages { display: grid; gap: 1rem; }
+    .bulletin img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    .bulletin .pdf { display: inline-block; padding: 0.8rem 1.2rem; border: 1px solid var(--line); border-radius: 8px; font-size: 1.05rem; }
+    @media (min-width: 900px) { .bulletin .pages { grid-template-columns: 1fr 1fr; } }
     footer { background: #fff; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.95rem; line-height: 1.9; }
     footer .inner { max-width: 1200px; margin: 0 auto; padding: 1.6rem 16px 2rem; }
     footer strong { color: var(--text); }
@@ -169,7 +174,8 @@
 
   <section id="news">
     <h2>교회 소식</h2>
-    <div class="card">
+    <div class="card bulletin" id="bulletin" hidden></div>
+    <div class="card" id="news-static">
       <ul class="news">
         <li><span class="date">2026. 12.</span><span class="title">경산목양교회 홈페이지를 새로 열었습니다. 예배 안내, 오시는 길, 사진첩을 이곳에서 보실 수 있습니다.</span></li>
       </ul>
@@ -211,5 +217,38 @@
   경상북도 경산시 백양로35길 12 · 전화 (053) 802-9119 · admin@ksmych.org<br>
   © 2026 경산목양교회
 </div></footer>
+<script>
+// 노션 '주보' 표에 공개로 올린 최신 주보를 보여 줍니다. 없으면 기본 소식을 그대로 둡니다.
+fetch('/api/bulletin').then(r => r.ok ? r.json() : null).then(d => {
+  const b = d && d.bulletin;
+  if (!b || !b.files || !b.files.length) return;
+  const box = document.getElementById('bulletin');
+  const h = document.createElement('h3');
+  let when = '';
+  if (b.date) { const [y, m, day] = b.date.split('-'); when = y + '년 ' + Number(m) + '월 ' + Number(day) + '일 '; }
+  h.textContent = when + '주보';
+  box.appendChild(h);
+  const pages = document.createElement('div');
+  pages.className = 'pages';
+  b.files.forEach((f, i) => {
+    if (f.kind === 'pdf') {
+      const a = document.createElement('a');
+      a.className = 'pdf'; a.href = f.src; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = '주보 보기 (PDF)';
+      pages.appendChild(a);
+    } else {
+      const a = document.createElement('a');
+      a.href = f.src; a.target = '_blank'; a.rel = 'noopener';
+      const img = document.createElement('img');
+      img.src = f.src; img.loading = 'lazy'; img.alt = when + '주보 ' + (i + 1) + '면';
+      a.appendChild(img);
+      pages.appendChild(a);
+    }
+  });
+  box.appendChild(pages);
+  box.hidden = false;
+  document.getElementById('news-static').hidden = true;
+}).catch(() => {});
+</script>
 </body>
 </html>
