@@ -1,5 +1,6 @@
 // 주보: 노션 교회사역_DB에서 '홈페이지 공개'에 체크된 가장 최근 주보를 꺼내 대문에 보여 줍니다.
-//   GET /api/bulletin                → { bulletins: [{ date, title, files: [{ name, kind, src }] }] } (최근 4개)
+//   GET /api/bulletin                → { bulletins: [{ id, date, title }] } (공개 주보 전체, 최신순)
+//   GET /api/bulletin/page/<쪽ID>     → { files: [{ name, kind, src }] }
 //   GET /api/bulletin/file/<쪽ID>/<n> → n번째 주보 파일(사진 또는 PDF)
 // 노션 파일 주소는 1시간이면 만료되므로, 매번 노션에서 새 주소를 받아 대신 전해 줍니다.
 // 필요한 설정(Cloudflare Pages 변수): NOTION_TOKEN(비밀), NOTION_BULLETIN_DB(표 ID)
@@ -81,31 +82,36 @@ export async function onRequestGet(context) {
   let res;
   try {
     if (parts.length === 0) {
-      const data = await notion(env, `/databases/${env.NOTION_BULLETIN_DB}/query`, {
-        method: 'POST',
-        body: JSON.stringify({
-          filter: { property: CHECK, checkbox: { equals: true } },
-          sorts: [{ timestamp: 'created_time', direction: 'descending' }],
-          page_size: 20,
-        }),
-      });
-      const sorted = (data.results || []).sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
-      const bulletins = [];
-      for (const p of sorted.slice(0, 8)) {
-        const list = await pageFiles(env, p);
-        if (!list.length) continue;
-        const id = p.id.replace(/-/g, '');
-        bulletins.push({
-          date: dateOf(p) || null,
-          title: titleOf(p),
-          files: list.map((f, i) => ({ name: f.name, kind: kindOf(f.name || f.url), src: `/api/bulletin/file/${id}/${i}` })),
+      // 공개로 체크된 주보 전체 목록 (날짜·제목만, 최신순). 그림은 펼칠 때 /page/<id> 로 받습니다.
+      const rows = [];
+      let cursor;
+      for (let i = 0; i < 10; i++) {
+        const data = await notion(env, `/databases/${env.NOTION_BULLETIN_DB}/query`, {
+          method: 'POST',
+          body: JSON.stringify({
+            filter: { property: CHECK, checkbox: { equals: true } },
+            sorts: [{ timestamp: 'created_time', direction: 'descending' }],
+            page_size: 100,
+            ...(cursor ? { start_cursor: cursor } : {}),
+          }),
         });
-        if (bulletins.length >= 4) break;
+        rows.push(...(data.results || []));
+        if (!data.has_more) break;
+        cursor = data.next_cursor;
       }
-      if (!bulletins.length) {
-        return out({ bulletins: [], reason: `'홈페이지 공개'에 체크된 주보(파일 포함)가 없음 (체크된 줄 ${sorted.length}개)` }, 200, { 'Cache-Control': 'no-store' });
+      if (!rows.length) {
+        return out({ bulletins: [], reason: "'홈페이지 공개'에 체크된 주보가 없음" }, 200, { 'Cache-Control': 'no-store' });
       }
+      const bulletins = rows
+        .map(p => ({ id: p.id.replace(/-/g, ''), date: dateOf(p) || null, title: titleOf(p) }))
+        .sort((x, y) => String(y.date).localeCompare(String(x.date)));
       res = out({ bulletins });
+    } else if (parts[0] === 'page' && /^[0-9a-f]{32}$/.test(parts[1] || '') && parts.length === 2) {
+      const page = await notion(env, `/pages/${parts[1]}`);
+      const parent = page.parent && page.parent.database_id ? page.parent.database_id.replace(/-/g, '') : '';
+      if (parent !== env.NOTION_BULLETIN_DB.replace(/-/g, '') || !isPublic(page)) return out({ files: [] }, 404, { 'Cache-Control': 'no-store' });
+      const list = await pageFiles(env, page);
+      res = out({ files: list.map((f, i) => ({ name: f.name, kind: kindOf(f.name || f.url), src: `/api/bulletin/file/${parts[1]}/${i}` })) });
     } else if (parts[0] === 'file' && /^[0-9a-f]{32}$/.test(parts[1] || '') && /^\d{1,2}$/.test(parts[2] || '')) {
       const page = await notion(env, `/pages/${parts[1]}`);
       const parent = page.parent && page.parent.database_id ? page.parent.database_id.replace(/-/g, '') : '';

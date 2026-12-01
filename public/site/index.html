@@ -125,6 +125,7 @@
     .bulletin summary { cursor: pointer; font-size: 1.1rem; font-weight: 700; color: var(--primary); padding: 0.2rem 0; }
     .bulletin summary::marker { color: var(--muted); }
     .bulletin .pages { display: grid; gap: 1rem; margin-top: 0.9rem; }
+    .bulletin .more { margin-top: 1rem; }
     .bulletin img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
     .bulletin .pdf { display: inline-block; padding: 0.8rem 1.2rem; border: 1px solid var(--line); border-radius: 8px; font-size: 1.05rem; }
     @media (min-width: 900px) { .bulletin .pages { grid-template-columns: 1fr 1fr; } }
@@ -229,36 +230,49 @@ fetch('/api/bulletin').then(r => r.ok ? r.json() : null).then(d => {
   const box = document.getElementById('bulletin');
   const ul = document.createElement('ul');
   ul.className = 'news';
-  list.forEach(b => {
-    let when = '';
-    if (b.date) { const [y, m, day] = b.date.split('-'); when = y + '년 ' + Number(m) + '월 ' + Number(day) + '일 '; }
+  box.appendChild(ul);
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'btn secondary more';
+  more.textContent = '지난 주보 더 보기';
+  box.appendChild(more);
+  let shown = 0;
+  function item(b) {
+    let when = b.title || '주보';
+    if (b.date) { const [y, m, day] = b.date.split('-'); when = y + '년 ' + Number(m) + '월 ' + Number(day) + '일 주보'; }
     const li = document.createElement('li');
     const det = document.createElement('details');
     const sum = document.createElement('summary');
-    sum.textContent = when + '주보';
-    det.appendChild(sum);
+    sum.textContent = when;
     const pages = document.createElement('div');
     pages.className = 'pages';
-    det.appendChild(pages);
+    det.append(sum, pages);
     det.addEventListener('toggle', () => {
-      if (!det.open || pages.childElementCount) return;
-      b.files.forEach((f, i) => {
-        const a = document.createElement('a');
-        a.href = f.src; a.target = '_blank'; a.rel = 'noopener';
-        if (f.kind === 'pdf') {
-          a.className = 'pdf'; a.textContent = '주보 보기 (PDF)';
-        } else {
-          const img = document.createElement('img');
-          img.src = f.src; img.alt = when + '주보 ' + (i + 1) + '면';
-          a.appendChild(img);
-        }
-        pages.appendChild(a);
-      });
+      if (!det.open || pages.dataset.loaded) return;
+      pages.dataset.loaded = '1';
+      pages.textContent = '불러오는 중…';
+      fetch('/api/bulletin/page/' + b.id).then(r => r.json()).then(p => {
+        pages.textContent = '';
+        if (!p.files || !p.files.length) { pages.textContent = '주보 파일이 없습니다.'; return; }
+        p.files.forEach((f, i) => {
+          const a = document.createElement('a');
+          a.href = f.src; a.target = '_blank'; a.rel = 'noopener';
+          if (f.kind === 'pdf') { a.className = 'pdf'; a.textContent = '주보 보기 (PDF)'; }
+          else { const img = document.createElement('img'); img.src = f.src; img.alt = when + ' ' + (i + 1) + '면'; a.appendChild(img); }
+          pages.appendChild(a);
+        });
+      }).catch(() => { pages.textContent = '주보를 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'; delete pages.dataset.loaded; });
     });
     li.appendChild(det);
-    ul.appendChild(li);
-  });
-  box.appendChild(ul);
+    return li;
+  }
+  function showMore(n) {
+    list.slice(shown, shown + n).forEach(b => ul.appendChild(item(b)));
+    shown = Math.min(list.length, shown + n);
+    more.hidden = shown >= list.length;
+  }
+  more.addEventListener('click', () => showMore(10));
+  showMore(5);
   box.hidden = false;
   document.getElementById('news-static').hidden = true;
 }).catch(() => {});
