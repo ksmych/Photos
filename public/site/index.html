@@ -246,6 +246,10 @@ fetch('/api/bulletin').then(r => r.ok ? r.json() : null).then(d => {
     }
   });
   box.appendChild(pages);
+  const tip = document.createElement('p');
+  tip.className = 'note';
+  tip.textContent = '주보를 누르시면 크게 보실 수 있습니다.';
+  box.appendChild(tip);
   box.hidden = false;
   document.getElementById('news-static').hidden = true;
 }).catch(() => {});
