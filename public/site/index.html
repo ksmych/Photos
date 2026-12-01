@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>경산목양교회</title>
+  <meta name="description" content="경북 경산시 백양로35길 12에 있는 경산목양교회 홈페이지입니다. 교회 소개, 예배 안내, 오시는 길, 사진첩을 안내합니다.">
+  <meta property="og:title" content="경산목양교회">
+  <meta property="og:description" content="경북 경산시 백양로35길 12 · 담임목사 서민성 · (053)802-9119">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ksmych.org/">
+  <meta name="theme-color" content="#2c3e50">
+  <link rel="icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&family=Nanum+Brush+Script&family=Noto+Serif+KR:wght@400;700&display=swap" rel="stylesheet">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Church",
+    "name": "경산목양교회",
+    "url": "https://ksmych.org/",
+    "telephone": "+82-53-802-9119",
+    "email": "admin@ksmych.org",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "백양로35길 12",
+      "addressLocality": "경산시",
+      "addressRegion": "경상북도",
+      "addressCountry": "KR"
+    }
+  }
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --primary: #2c3e50;
+      --accent: #c0392b;
+      --bg: #fafafa;
+      --card: #ffffff;
+      --text: #333;
+      --muted: #666;
+      --line: #e0e0e0;
+    }
+    html { font-size: 19px; -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+    body {
+      font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.75; word-break: keep-all;
+    }
+    a { color: var(--primary); }
+
+    .site-header { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+    .site-header .inner { max-width: 1200px; margin: 0 auto; min-height: 72px; padding: 0 16px; display: flex; align-items: center; gap: 1rem; }
+    .logo { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; min-width: 0; padding: 0.55rem 0; color: var(--primary); text-decoration: none; }
+    .logo img { height: 40px; width: auto; flex-shrink: 0; }
+    .logo .name { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.5px; white-space: nowrap; }
+    .logo .bar { color: var(--line); font-weight: 400; }
+    .logo .motto { font-size: 0.9rem; color: var(--text); word-break: keep-all; }
+    @media (max-width: 759px) { .logo .bar { display: none; } .logo .motto { flex-basis: 100%; font-size: 0.85rem; margin-top: -0.3rem; } }
+    nav { margin-left: auto; display: none; gap: 0.3rem; flex-shrink: 0; }
+    nav a { text-decoration: none; color: var(--text); font-size: 0.9rem; padding: 0.35rem 0.6rem; border-radius: 6px; }
+    nav a:hover { color: var(--accent); }
+    @media (min-width: 760px) { nav { display: flex; } }
+    @media (min-width: 760px) and (max-width: 1099px) { .logo .bar, .logo .motto { display: none; } }
+
+    .hero { max-width: 1200px; margin: 1.2rem auto 0; padding: 0 16px; }
+    .hero .pic { background: #e9dcc6 url(hero-bg.jpg?v=10) center 100% / cover; position: relative; isolation: isolate; border-radius: 4px; min-height: clamp(260px, 42vw, 480px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2.5rem 1.2rem; }
+    .hero .verse { text-shadow: 0 0 18px rgba(255,252,245,.95), 0 0 6px rgba(255,252,245,.9), 0 0 2px rgba(255,252,245,.9); font-family: 'Nanum Brush Script', cursive; font-size: clamp(3rem, 8.5vw, 5.6rem); line-height: 1.15; color: #1f231c; font-weight: 400; word-break: keep-all; }
+    .hero .ref { font-family: 'Noto Serif KR', serif; font-weight: 700; font-size: clamp(1rem, 2.2vw, 1.3rem); color: #1f231c; margin-top: 1.1rem; text-shadow: 0 0 14px rgba(255,252,245,1), 0 0 6px rgba(255,252,245,1), 0 0 2px rgba(255,252,245,1); }
+    .hero .pic { padding-left: 1rem; padding-right: 1rem; }
+    .hero .verse { font-size: clamp(2.6rem, 12vw, 3.4rem); }
+    .hero .verse .sp { display: none; }
+    @media (min-width: 760px) {
+      .hero .pic { padding: 5.5rem 1.2rem 1.5rem; }
+      .hero .verse { font-size: clamp(3rem, 6.5vw, 5.6rem); }
+      .hero .verse .m { display: none; }
+      .hero .verse .sp { display: inline; }
+    }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 0 16px 3rem; }
+    section { padding-top: 2.6rem; scroll-margin-top: 70px; }
+    h2 { font-size: 1.45rem; color: var(--primary); margin-bottom: 1rem; padding-bottom: 0.4rem; border-bottom: 3px solid var(--primary); display: inline-block; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.4rem 1.3rem; }
+    .greeting p + p { margin-top: 1.3rem; }
+    .sign { margin-top: 1.3rem; text-align: right; font-weight: 700; }
+
+    .worship { width: 100%; border-collapse: collapse; }
+    .worship th, .worship td { padding: 0.85rem 0.3rem; border-bottom: 1px solid var(--line); text-align: left; font-size: 1.05rem; }
+    .worship tr:last-child th, .worship tr:last-child td { border-bottom: 0; }
+    .worship th { font-weight: 400; color: var(--text); }
+    .worship td { font-weight: 700; color: var(--primary); text-align: right; white-space: nowrap; }
+    .worship .group td, .worship .group th { padding-top: 1.3rem; }
+    .note { color: var(--muted); font-size: 0.9rem; margin-top: 0.8rem; }
+
+    .info { display: grid; grid-template-columns: 1fr; gap: 0; }
+    .info div { display: flex; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+    .info div:last-child { border-bottom: 0; }
+    .info dt { flex: 0 0 6.5rem; color: var(--muted); }
+    .info dd { font-weight: 700; word-break: keep-all; }
+
+    .btns { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.1rem; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      min-height: 56px; padding: 0.55rem 1.3rem; font: inherit; font-weight: 700;
+      border: 2px solid var(--primary); border-radius: 10px;
+      background: var(--primary); color: #fff; text-decoration: none;
+    }
+    .btn.secondary { background: #fff; color: var(--primary); }
+    [hidden] { display: none !important; }
+
+    .photos-link { display: block; text-decoration: none; color: inherit; }
+    .photos-link .card { display: flex; align-items: center; gap: 1.2rem; transition: border-color .15s; }
+    .photos-link:hover .card { border-color: var(--primary); }
+    .photos-link .icon { font-size: 2.6rem; line-height: 1; }
+    .photos-link strong { font-size: 1.2rem; color: var(--primary); display: block; }
+    .photos-link span { color: var(--muted); }
+
+    .news { list-style: none; }
+    .news li { display: flex; gap: 1rem; padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
+    .news li:last-child { border-bottom: 0; }
+    .news .date { flex: 0 0 6.5rem; color: var(--muted); }
+    .news .title { word-break: keep-all; }
+    .bulletin li { display: block; }
+    .bulletin summary { cursor: pointer; font-size: 0.95rem; font-weight: 400; color: var(--text); padding: 0.1rem 0; }
+    .bulletin summary::marker { color: var(--muted); }
+    .bulletin .pages { display: grid; gap: 1rem; margin-top: 0.9rem; }
+    .bulletin .more { margin-top: 1rem; min-height: 44px; font-size: 0.9rem; font-weight: 500; }
+    .bulletin img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    .bulletin .pdf { display: inline-block; padding: 0.8rem 1.2rem; border: 1px solid var(--line); border-radius: 8px; font-size: 1.05rem; }
+    .bulletin .viewer { max-width: 640px; }
+    .bulletin .viewer a { display: block; }
+    .bulletin .nav { display: flex; align-items: center; justify-content: center; gap: 1.2rem; margin-top: 0.7rem; }
+    .bulletin .nav button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--text); font-size: 1.8rem; line-height: 1; cursor: pointer; }
+    .bulletin .nav button:disabled { opacity: 0.3; cursor: default; }
+    .bulletin .nav span { font-size: 1rem; color: var(--muted); min-width: 3.5em; text-align: center; }
+    footer { background: #fff; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.95rem; line-height: 1.9; }
+    footer .inner { max-width: 1200px; margin: 0 auto; padding: 1.6rem 16px 2rem; }
+    footer strong { color: var(--text); }
+  </style>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="logo" href="/"><img src="logo.png" alt="대한예수교장로회(합동)" width="28" height="40"><span class="name">경산목양교회</span><span class="bar">|</span><span class="motto">하나님께 기쁨이 되고, 이웃에게 행복이 되는</span></a>
+  <nav aria-label="바로 가기">
+    <a href="#about">교회 소개</a>
+    <a href="#worship">예배 안내</a>
+    <a href="#news">교회 소식</a>
+    <a href="#map">오시는 길</a>
+    <a href="https://photos.ksmych.org/">사진첩</a>
+  </nav>
+</div></header>
+
+<div class="hero"><div class="pic">
+  <h1 class="verse">주 너의<span class="sp"> </span><br class="m">하나님을<br>사랑하라!</h1>
+  <p class="ref">마태복음 22장 37절</p>
+</div></div>
+
+<main>
+  <section id="about" class="greeting">
+    <h2>교회 소개</h2>
+    <div class="card">
+      <p>“목양(牧羊)”은 목자가 양을 먹이고 돌본다는 뜻입니다.<br>선한 목자 되신 예수님께서 우리를 돌보시듯,<br>경산목양교회는 서로가 서로를 돌보며 하나님의 사랑을 나누는 따뜻한 공동체입니다.</p>
+      <p>인생의 방황은 예수님을 만나면 끝이 나고,<br>신앙의 방황은 좋은 교회를 만나면 끝이 납니다.</p>
+      <p>경산목양교회는 하나님께 기쁨이 되고, 이웃에게 행복이 되는<br>참 좋은 교회가 되겠습니다.<br>함께 하나님 나라를 이루어 가기를 소망합니다.</p>
+      <p class="sign">경산목양교회 담임목사 서민성</p>
+    </div>
+  </section>
+
+  <section id="worship">
+    <h2>예배 안내</h2>
+    <div class="card">
+      <table class="worship">
+        <tr><th>주일 오전 예배</th><td>오전 11:00</td></tr>
+        <tr><th>오후 찬양 예배</th><td>오후 2:00</td></tr>
+        <tr><th>수요 예배</th><td>오후 8:00</td></tr>
+        <tr><th>새벽 기도회</th><td>매일 오전 5:00</td></tr>
+        <tr class="group"><th>유초등부 (주일)</th><td>오전 9:00</td></tr>
+        <tr><th>중고등부 (주일)</th><td>오전 9:00</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="news">
+    <h2>교회 소식</h2>
+    <div class="card bulletin" id="bulletin" hidden></div>
+    <div class="card" id="news-static">
+      <ul class="news">
+        <li><span class="date">2026. 12.</span><span class="title">경산목양교회 홈페이지를 새로 열었습니다. 예배 안내, 오시는 길, 사진첩을 이곳에서 보실 수 있습니다.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="map">
+    <h2>오시는 길</h2>
+    <div class="card">
+      <dl class="info">
+        <div><dt>주소</dt><dd>경상북도 경산시 백양로35길 12</dd></div>
+        <div><dt>가까운 곳</dt><dd>사동초등학교, 부영5차아파트 근처 (경산우체국에서 한의대학교 방향)</dd></div>
+        <div><dt>문의</dt><dd><a href="tel:0538029119">(053) 802-9119</a></dd></div>
+      </dl>
+      <div class="btns">
+        <a class="btn" href="https://map.kakao.com/link/search/경북 경산시 백양로35길 12" target="_blank" rel="noopener">카카오맵으로 보기</a>
+        <a class="btn secondary" href="https://map.naver.com/p/search/경북 경산시 백양로35길 12" target="_blank" rel="noopener">네이버 지도로 보기</a>
+        <a class="btn secondary" href="tel:0538029119">교회에 전화하기</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="photos">
+    <h2>사진첩</h2>
+    <a class="photos-link" href="https://photos.ksmych.org/">
+      <div class="card">
+        <div class="icon" aria-hidden="true">📷</div>
+        <div>
+          <strong>우리들의 이야기 사진첩 바로 가기</strong>
+          <span>교회 행사와 각 부서의 모습을 사진으로 나눕니다.</span>
+        </div>
+      </div>
+    </a>
+  </section>
+</main>
+
+<footer><div class="inner">
+  <strong>경산목양교회</strong> · 대한예수교장로회(합동) · 대표자 서민성 · 고유번호 515-82-65082<br>
+  경상북도 경산시 백양로35길 12 · 전화 (053) 802-9119 · admin@ksmych.org<br>
+  © 2026 경산목양교회
+</div></footer>
+<script>
+// 노션에서 '홈페이지 공개'로 체크한 최신 주보를 보여 줍니다. 없으면 기본 소식을 그대로 둡니다.
+fetch('/api/bulletin').then(r => r.ok ? r.json() : null).then(d => {
+  const list = (d && d.bulletins) || [];
+  if (!list.length) return;
+  const box = document.getElementById('bulletin');
+  const ul = document.createElement('ul');
+  ul.className = 'news';
+  box.appendChild(ul);
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'btn secondary more';
+  more.textContent = '지난 주보 더 보기';
+  box.appendChild(more);
+  let shown = 0;
+  function item(b) {
+    let when = b.title || '주보';
+    if (b.date) { const [y, m, day] = b.date.split('-'); when = y + '년 ' + Number(m) + '월 ' + Number(day) + '일 주보'; }
+    const li = document.createElement('li');
+    const det = document.createElement('details');
+    const sum = document.createElement('summary');
+    sum.textContent = when;
+    const pages = document.createElement('div');
+    pages.className = 'pages';
+    det.append(sum, pages);
+    det.addEventListener('toggle', () => {
+      if (!det.open || pages.dataset.loaded) return;
+      pages.dataset.loaded = '1';
+      pages.textContent = '불러오는 중…';
+      fetch('/api/bulletin/page/' + b.id).then(r => r.json()).then(p => {
+        pages.textContent = '';
+        if (!p.files || !p.files.length) { pages.textContent = '주보 파일이 없습니다.'; return; }
+        const imgs = p.files.filter(f => f.kind !== 'pdf');
+        p.files.filter(f => f.kind === 'pdf').forEach(f => {
+          const a = document.createElement('a');
+          a.href = f.src; a.target = '_blank'; a.rel = 'noopener'; a.className = 'pdf'; a.textContent = '주보 보기 (PDF)';
+          pages.appendChild(a);
+        });
+        if (imgs.length) pages.prepend(viewer(imgs, when));
+      }).catch(() => { pages.textContent = '주보를 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'; delete pages.dataset.loaded; });
+    });
+    li.appendChild(det);
+    return li;
+  }
+  function viewer(imgs, when) {
+    const wrap = document.createElement('div');
+    wrap.className = 'viewer';
+    const frame = document.createElement('a');
+    frame.target = '_blank'; frame.rel = 'noopener';
+    const img = document.createElement('img');
+    frame.appendChild(img);
+    const bar = document.createElement('div');
+    bar.className = 'nav';
+    const prev = document.createElement('button');
+    const next = document.createElement('button');
+    const num = document.createElement('span');
+    prev.type = next.type = 'button';
+    prev.textContent = '‹'; next.textContent = '›';
+    prev.setAttribute('aria-label', '앞면'); next.setAttribute('aria-label', '다음 면');
+    bar.append(prev, num, next);
+    wrap.append(frame, bar);
+    let at = 0;
+    function go(i) {
+      at = Math.max(0, Math.min(imgs.length - 1, i));
+      img.src = imgs[at].src; frame.href = imgs[at].src;
+      img.alt = when + ' ' + (at + 1) + '면';
+      num.textContent = (at + 1) + ' / ' + imgs.length;
+      prev.disabled = at === 0; next.disabled = at === imgs.length - 1;
+    }
+    prev.addEventListener('click', () => go(at - 1));
+    next.addEventListener('click', () => go(at + 1));
+    if (imgs.length < 2) bar.hidden = true;
+    imgs.slice(1).forEach(f => { const pre = new Image(); pre.src = f.src; });
+    let x0 = null, y0 = 0, swiped = false;
+    frame.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; swiped = false; }, { passive: true });
+    frame.addEventListener('touchend', e => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { swiped = true; go(at + (dx < 0 ? 1 : -1)); }
+    });
+    frame.addEventListener('click', e => { if (swiped) { e.preventDefault(); swiped = false; } });
+    go(0);
+    return wrap;
+  }
+  function showMore(n) {
+    list.slice(shown, shown + n).forEach(b => ul.appendChild(item(b)));
+    shown = Math.min(list.length, shown + n);
+    more.hidden = shown >= list.length;
+  }
+  more.addEventListener('click', () => showMore(10));
+  showMore(5);
+  box.hidden = false;
+  document.getElementById('news-static').hidden = true;
+}).catch(() => {});
+</script>
+</body>
+</html>

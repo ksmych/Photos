@@ -1,0 +1,41 @@
+name: 주보 이름 칸 가리기
+
+# 노션에서 '홈페이지 공개'에 체크된 주보의 헌금자·새가족 칸을 가려 '홈페이지용' 칸에 넣습니다.
+# 홈페이지가 가릴 주보를 발견하면 이 작업을 깨웁니다(workflow_dispatch). 놓친 경우를 위해 하루 한 번 더 확인합니다.
+# 필요한 GitHub 비밀값: NOTION_TOKEN (표 ID는 아래에 기본값으로 적어 둠)  (선택: 변수 BORDER_COLORS — 주보 테두리 색이 바뀌었을 때)
+on:
+  workflow_dispatch:
+  push:   # 시험용: 이 작업 파일이 바뀌면 한 번 실행
+    paths:
+      - '.github/workflows/bulletin-mask.yml'
+      - 'scripts/bulletin_mask.py'
+  schedule:
+    - cron: '41 21 * * *'   # 한국 시간 매일 아침 6시 41분
+
+concurrency:
+  group: bulletin-mask
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+      NOTION_BULLETIN_DB: ${{ secrets.NOTION_BULLETIN_DB || '3b8223853d1c807fa133d81663f0c62e' }}
+      BORDER_COLORS: ${{ vars.BORDER_COLORS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+
+      - name: 한글 글꼴과 프로그램 설치
+        run: |
+          sudo apt-get install -y -q fonts-nanum > /dev/null
+          pip install -q pillow
+
+      - name: 주보 이름 칸 가리기
+        run: python3 scripts/bulletin_mask.py
