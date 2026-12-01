@@ -120,6 +120,8 @@
     .news li:last-child { border-bottom: 0; }
     .news .date { flex: 0 0 6.5rem; color: var(--muted); }
     .news .title { word-break: keep-all; }
+    .map-pic img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+    .map-tip { margin: 0.5rem 0 1rem; }
     .bulletin h3 { font-size: 1.15rem; margin-bottom: 0.9rem; }
     .bulletin .pages { display: grid; gap: 1rem; }
     .bulletin img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
@@ -185,6 +187,10 @@
   <section id="map">
     <h2>오시는 길</h2>
     <div class="card">
+      <a class="map-pic" href="map.jpg" target="_blank" rel="noopener">
+        <img src="map.jpg" width="1195" height="825" loading="lazy" alt="경산목양교회 약도: 경산우체국에서 한의대학교 방향, 사동초등학교와 부영5차아파트 사이">
+      </a>
+      <p class="note map-tip">약도를 누르시면 크게 보실 수 있습니다.</p>
       <dl class="info">
         <div><dt>주소</dt><dd>경상북도 경산시 백양로35길 12</dd></div>
         <div><dt>가까운 곳</dt><dd>사동초등학교, 부영5차아파트 근처 (경산우체국에서 한의대학교 방향)</dd></div>
