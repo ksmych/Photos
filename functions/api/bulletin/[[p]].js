@@ -32,9 +32,10 @@ async function notion(env, path, init = {}) {
 
 const prop = (page, name) => page.properties && page.properties[name];
 const CHECK = '홈페이지 공개';
-const FILES = ['파일과 미디어', '주보'];
+// '홈페이지용' 칸(이름 칸을 가린 웹용 주보)이 채워져 있으면 그것을 먼저 씁니다.
+const FILES = ['홈페이지용', '파일과 미디어', '주보'];
 const isPublic = page => !!(prop(page, CHECK) && prop(page, CHECK).checkbox);
-const filesOf = page => ((FILES.map(n => prop(page, n)).find(p => p && p.files) || {}).files || [])
+const filesOf = page => ((FILES.map(n => prop(page, n)).find(p => p && p.files && p.files.length) || {}).files || [])
   .map(f => ({ name: f.name || '', url: f.type === 'external' ? f.external.url : f.file && f.file.url }))
   .filter(f => f.url);
 // '파일과 미디어' 칸이 비어 있으면 페이지 본문에 넣은 그림·PDF를 씁니다.
