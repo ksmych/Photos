@@ -22,6 +22,8 @@ export async function onRequest(context) {
 
   // 주보는 대문에서도 꺼내 갈 수 있게 열어 둡니다.
   if (url.pathname === '/api/bulletin' || url.pathname.startsWith('/api/bulletin/')) return context.next();
+  // 맨 아래 필름 띠(사진첩 메인에 걸렸던 사진)도 대문에서 꺼내 갈 수 있게 합니다. 사진 권한 검사는 /img 쪽에서 그대로 합니다.
+  if (url.pathname === '/api/filmstrip' || url.pathname.startsWith('/img/thumb/')) return context.next();
 
   // 대문 사이트의 파일만 꺼내 줍니다. (사진첩의 관리·올리기 화면, API 는 이 주소에서 열리지 않음)
   const path = url.pathname === '/' || url.pathname === '/index.html' ? '/site/' : '/site' + url.pathname;

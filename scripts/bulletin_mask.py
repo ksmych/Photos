@@ -216,7 +216,7 @@ def todo():
             {"property": WEB, "files": {"is_empty": True}},
             {"property": STATUS, "rich_text": {"does_not_contain": "실패"}},
         ]},
-        "page_size": 20,
+        "page_size": 100,
     })
     return data.get("results", [])
 

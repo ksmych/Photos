@@ -167,6 +167,36 @@ async function publicApi(parts, method, request, env, user) {
     return json({ depts: depts.map(publicDept), featured, recent, tree, youtube: yt ? yt.value : null });
   }
 
+  // 교회 대문 맨 아래 필름 띠: 그동안 메인에 걸렸던 앨범을 최근 것부터 (공개 부서만, 대표 사진 1장씩)
+  // 걸린 기록이 적으면 최근 공개 앨범으로 채웁니다.
+  if (res === 'filmstrip' && method === 'GET') {
+    const N = 8;
+    const depts = await listDepts(env);
+    const open = depts.filter(d => d.access === 'public').map(d => d.id);
+    await currentFeatured(env);
+    const ok = a => a && a.status !== 'rejected' && a.count > 0 && a.cover && open.includes(a.dept_id);
+    const albums = [];
+    const seen = new Set();
+    const push = a => {
+      if (!ok(a) || seen.has(a.id) || albums.length >= N) return;
+      seen.add(a.id);
+      albums.push({ id: a.id, title: a.title, event_date: a.event_date, cover: a.cover });
+    };
+    const { results: hist } = await env.DB.prepare(
+      'SELECT album_id, MAX(id) AS last FROM featured GROUP BY album_id ORDER BY last DESC LIMIT 30'
+    ).all();
+    for (const h of hist) { if (albums.length >= N) break; push(await getAlbum(env, h.album_id)); }
+    if (albums.length < N && open.length) {
+      const marks = open.map(() => '?').join(',');
+      const { results: rec } = await env.DB.prepare(
+        `SELECT ${ALBUM_COLS} FROM albums a WHERE ${VISIBLE} AND a.dept_id IN (${marks})
+         ORDER BY COALESCE(a.event_date, substr(a.created_at, 1, 10)) DESC, a.created_at DESC LIMIT 20`
+      ).bind(...open).all();
+      rec.forEach(push);
+    }
+    return json({ albums });
+  }
+
   if (res === 'depts' && id && !action && method === 'GET') {
     const dept = await getDept(env, id);
     if (!dept) return fail(404, '없는 부서입니다');
