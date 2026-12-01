@@ -51,7 +51,12 @@
 
     .site-header { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
     .site-header .inner { max-width: 1100px; margin: 0 auto; min-height: 64px; padding: 0 16px; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
-    .logo { font-size: 1.15rem; font-weight: 700; color: var(--primary); text-decoration: none; letter-spacing: -0.5px; }
+    .logo { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.55rem 0; color: var(--primary); text-decoration: none; }
+    .logo img { height: 40px; width: auto; }
+    .logo .name { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.5px; white-space: nowrap; }
+    .logo .bar { color: var(--line); font-weight: 400; }
+    .logo .motto { font-size: 0.9rem; color: var(--text); word-break: keep-all; }
+    @media (max-width: 759px) { .logo .bar { display: none; } .logo .motto { flex-basis: 100%; font-size: 0.85rem; margin-top: -0.3rem; } }
     nav { margin-left: auto; display: none; gap: 0.3rem; }
     nav a { text-decoration: none; color: var(--text); font-size: 0.9rem; padding: 0.35rem 0.6rem; border-radius: 6px; }
     nav a:hover { color: var(--accent); }
@@ -106,7 +111,7 @@
 </head>
 <body>
 <header class="site-header"><div class="inner">
-  <a class="logo" href="/">경산목양교회</a>
+  <a class="logo" href="/"><span class="name">경산목양교회</span><span class="bar">|</span><span class="motto">하나님을 기쁘시게 하며, 이웃과 행복을 나누는 교회</span></a>
   <nav aria-label="바로 가기">
     <a href="#about">교회 소개</a>
     <a href="#worship">예배 안내</a>
@@ -118,7 +123,7 @@
 
 <div class="hero">
   <h1>경산목양교회</h1>
-  <p>하나님을 예배하고 서로 사랑하는 교회</p>
+  <p>하나님을 기쁘시게 하며, 이웃과 행복을 나누는 교회</p>
   <p class="verse">“여호와는 나의 목자시니 내게 부족함이 없으리로다” (시편 23:1)</p>
 </div>
 
@@ -152,6 +157,7 @@
     <div class="card">
       <dl class="info">
         <div><dt>교회 이름</dt><dd>경산목양교회</dd></div>
+        <div><dt>교단</dt><dd>대한예수교장로회 (합동)</dd></div>
         <div><dt>대표자</dt><dd>서민성 (담임목사)</dd></div>
         <div><dt>고유번호</dt><dd>515-82-65082</dd></div>
         <div><dt>주소</dt><dd>경상북도 경산시 백양로35길 12</dd></div>
@@ -192,7 +198,7 @@
 </main>
 
 <footer><div class="inner">
-  <strong>경산목양교회</strong> · 대표자 서민성 · 고유번호 515-82-65082<br>
+  <strong>경산목양교회</strong> · 대한예수교장로회(합동) · 대표자 서민성 · 고유번호 515-82-65082<br>
   경상북도 경산시 백양로35길 12 · 전화 (053) 802-9119 · admin@ksmych.org<br>
   © 2026 경산목양교회
 </div></footer>
