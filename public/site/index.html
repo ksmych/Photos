@@ -62,6 +62,19 @@
     nav a:hover { color: var(--accent); }
     @media (min-width: 760px) { nav { display: flex; } }
     @media (min-width: 760px) and (max-width: 1099px) { .logo .bar, .logo .motto { display: none; } }
+    /* 오른쪽 위 세 줄 '전체 메뉴' */
+    .menu-btn { margin-left: auto; flex-shrink: 0; display: inline-flex; flex-direction: column; align-items: center; gap: 0.15rem; background: none; border: 0; cursor: pointer;
+      font: inherit; font-size: 0.75rem; color: var(--primary); padding: 0.4rem 0.3rem; min-width: 52px; }
+    .menu-btn .bars, .menu-btn .bars::before, .menu-btn .bars::after { display: block; width: 26px; height: 3px; background: var(--primary); border-radius: 2px; content: ''; position: relative; }
+    .menu-btn .bars { margin: 9px 0 10px; }
+    .menu-btn .bars::before { position: absolute; top: -8px; } .menu-btn .bars::after { position: absolute; top: 8px; }
+    nav + .menu-btn { margin-left: 0.3rem; }
+    .allmenu { border-top: 1px solid var(--line); background: #fff; max-height: calc(100vh - 72px); overflow-y: auto; }
+    .allmenu .cols { max-width: 1200px; margin: 0 auto; padding: 0.8rem 16px 1.2rem; display: grid; grid-template-columns: 1fr; gap: 0.6rem 2rem; }
+    @media (min-width: 760px) { .allmenu .cols { grid-template-columns: repeat(3, 1fr); } }
+    .allmenu strong { display: block; color: var(--muted); font-size: 0.85rem; margin: 0.4rem 0 0.2rem; }
+    .allmenu a { display: block; padding: 0.7rem 0.2rem; font-size: 1.1rem; color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); }
+
 
     .hero { max-width: 1200px; margin: 1.2rem auto 0; padding: 0 16px; }
     .hero .pic { background: #e9dcc6 url(hero-bg.jpg?v=10) center 100% / cover; position: relative; isolation: isolate; border-radius: 4px; min-height: clamp(260px, 42vw, 480px);
@@ -108,6 +121,20 @@
     }
     .btn.secondary { background: #fff; color: var(--primary); }
     [hidden] { display: none !important; }
+    /* 첫 화면 큰 바로가기 3개 */
+    .quick3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 1.2rem; }
+    .quick3 a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; min-height: 96px; padding: 0.8rem 0.3rem;
+      background: var(--primary); color: #fff; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 1.05rem; text-align: center; }
+    .quick3 .ic { font-size: 1.7rem; line-height: 1; }
+    @media (min-width: 760px) { .quick3 a { min-height: 110px; font-size: 1.2rem; } }
+    .video { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; }
+    .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .mapframe { width: 100%; height: 300px; border: 0; border-radius: 8px; background: #eee; display: block; margin-bottom: 0.6rem; }
+    #newcomer p + p { margin-top: 0.8rem; }
+    /* 섬기는 사람들·주일학교는 첫 화면에 늘어놓지 않고, 전체 메뉴에서 누를 때만 보입니다 */
+    section.extra { display: none; }
+    section.extra:target { display: block; }
+
 
     /* 필름 띠: 왼쪽부터 가장 최근 메인 사진 */
     .film { background: #1d1d1d; border-radius: 6px; padding: 22px 0; margin-bottom: 1rem; position: relative;
@@ -157,10 +184,22 @@
   <nav aria-label="바로 가기">
     <a href="#about">교회 소개</a>
     <a href="#worship">예배 안내</a>
+    <a href="#newcomer">새가족</a>
     <a href="#news">교회 소식</a>
     <a href="#map">오시는 길</a>
     <a href="https://photos.ksmych.org/">사진첩</a>
   </nav>
+  <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="allmenu"><span class="bars" aria-hidden="true"></span>전체 메뉴</button>
+</div>
+<div class="allmenu" id="allmenu" hidden>
+  <div class="cols">
+    <div><strong>교회 안내</strong>
+      <a href="#about">교회 소개</a><a href="#people">섬기는 사람들</a><a href="#worship">예배 안내</a><a href="#map">오시는 길</a></div>
+    <div><strong>말씀과 소식</strong>
+      <a href="#sermon">주일 설교</a><a href="#news">주보</a><a class="yt-menu" href="#sermon">교회 유튜브</a></div>
+    <div><strong>함께하기</strong>
+      <a href="#newcomer">새가족 안내</a><a href="#school">주일학교</a><a href="https://photos.ksmych.org/">사진첩 (우리들의 이야기)</a><a href="tel:0538029119">교회에 전화하기</a></div>
+  </div>
 </div></header>
 
 <div class="hero"><div class="pic">
@@ -169,6 +208,21 @@
 </div></div>
 
 <main>
+  <div class="quick3" role="navigation" aria-label="큰 바로 가기">
+    <a href="#worship"><span class="ic" aria-hidden="true">🙏</span>예배 안내</a>
+    <a href="#map"><span class="ic" aria-hidden="true">📍</span>오시는 길</a>
+    <a href="#newcomer"><span class="ic" aria-hidden="true">🤝</span>새가족 안내</a>
+  </div>
+
+  <section id="sermon">
+    <h2>주일 설교</h2>
+    <div class="card">
+      <div class="video" id="sermon-video" hidden></div>
+      <p class="note" id="sermon-wait">교회 유튜브 채널을 연결하면 이 자리에 가장 최근 주일 설교 영상이 나옵니다.</p>
+      <div class="btns"><a class="btn secondary" id="yt-btn" href="#" target="_blank" rel="noopener" hidden>유튜브에서 지난 설교 보기</a></div>
+    </div>
+  </section>
+
   <section id="about" class="greeting">
     <h2>교회 소개</h2>
     <div class="card">
@@ -187,8 +241,38 @@
         <tr><th>오후 찬양 예배</th><td>오후 2:00</td></tr>
         <tr><th>수요 예배</th><td>오후 8:00</td></tr>
         <tr><th>새벽 기도회</th><td>매일 오전 5:00</td></tr>
-        <tr class="group"><th>유초등부 (주일)</th><td>오전 9:00</td></tr>
-        <tr><th>중고등부 (주일)</th><td>오전 9:00</td></tr>
+      </table>
+      <p class="note">주일학교와 청년부 모임 시간은 <a href="#school">주일학교</a>에서 보실 수 있습니다.</p>
+    </div>
+  </section>
+
+  <section id="newcomer">
+    <h2>새가족 안내</h2>
+    <div class="card">
+      <p>경산목양교회에 처음 오신 것을 진심으로 환영합니다.</p>
+      <p>주일 오전 11시 예배에 오시면 안내 위원이 자리와 새가족 등록을 도와 드립니다. 궁금하신 점은 언제든 교회로 전화 주세요.</p>
+      <div class="btns"><a class="btn secondary" href="tel:0538029119">교회에 전화하기 (053) 802-9119</a></div>
+    </div>
+  </section>
+
+  <section id="people" class="extra">
+    <h2>섬기는 사람들</h2>
+    <div class="card">
+      <dl class="info">
+        <div><dt>담임목사</dt><dd>서민성</dd></div>
+        <div><dt>시무장로</dt><dd>장문엽 · 도병석</dd></div>
+        <div><dt>은퇴장로</dt><dd>손영복 · 김석암</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="school" class="extra">
+    <h2>주일학교</h2>
+    <div class="card">
+      <table class="worship">
+        <tr><th>유초등부</th><td>주일 오전 9:00</td></tr>
+        <tr><th>중고등부</th><td>주일 오전 9:00</td></tr>
+        <tr><th>청년부</th><td>주일 오후 1:00</td></tr>
       </table>
     </div>
   </section>
@@ -203,24 +287,8 @@
     </div>
   </section>
 
-  <section id="map">
-    <h2>오시는 길</h2>
-    <div class="card">
-      <dl class="info">
-        <div><dt>주소</dt><dd>경상북도 경산시 백양로35길 12</dd></div>
-        <div><dt>가까운 곳</dt><dd>사동초등학교, 부영5차아파트 근처 (경산우체국에서 한의대학교 방향)</dd></div>
-        <div><dt>문의</dt><dd><a href="tel:0538029119">(053) 802-9119</a></dd></div>
-      </dl>
-      <div class="btns">
-        <a class="btn" href="https://map.kakao.com/link/search/경북 경산시 백양로35길 12" target="_blank" rel="noopener">카카오맵으로 보기</a>
-        <a class="btn secondary" href="https://map.naver.com/p/search/경북 경산시 백양로35길 12" target="_blank" rel="noopener">네이버 지도로 보기</a>
-        <a class="btn secondary" href="tel:0538029119">교회에 전화하기</a>
-      </div>
-    </div>
-  </section>
-
   <section id="photos">
-    <h2><a href="https://photos.ksmych.org/#featured" style="color:inherit;text-decoration:none">우리들의 이야기 (사진첩) 바로가기</a></h2>
+    <h2><a href="https://photos.ksmych.org/" style="color:inherit;text-decoration:none">우리들의 이야기 (사진첩) 바로가기</a></h2>
     <div class="film" id="film" hidden>
       <div class="frames" id="frames"></div>
     </div>
@@ -233,6 +301,24 @@
         </div>
       </div>
     </a>
+  </section>
+
+  <section id="map">
+    <h2>오시는 길</h2>
+    <div class="card">
+      <iframe class="mapframe" title="경산목양교회 지도" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+        src="https://maps.google.com/maps?q=%EA%B2%BD%EB%B6%81%20%EA%B2%BD%EC%82%B0%EC%8B%9C%20%EB%B0%B1%EC%96%91%EB%A1%9C35%EA%B8%B8%2012&amp;z=16&amp;output=embed"></iframe>
+      <dl class="info">
+        <div><dt>주소</dt><dd>경상북도 경산시 백양로35길 12</dd></div>
+        <div><dt>가까운 곳</dt><dd>사동초등학교, 부영5차아파트 근처 (경산우체국에서 한의대학교 방향)</dd></div>
+        <div><dt>문의</dt><dd><a href="tel:0538029119">(053) 802-9119</a></dd></div>
+      </dl>
+      <div class="btns">
+        <a class="btn" href="https://map.kakao.com/link/search/경북 경산시 백양로35길 12" target="_blank" rel="noopener">카카오맵으로 보기</a>
+        <a class="btn secondary" href="https://map.naver.com/p/search/경북 경산시 백양로35길 12" target="_blank" rel="noopener">네이버 지도로 보기</a>
+        <a class="btn secondary" href="tel:0538029119">교회에 전화하기</a>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -338,14 +424,14 @@ fetch('/api/bulletin').then(r => r.ok ? r.json() : null).then(d => {
 }).catch(() => {});
 </script>
 <script>
-// 필름 띠: 사진첩 메인에 걸렸던 앨범 대표 사진 (왼쪽이 가장 최근). 누르면 사진첩 첫 화면의 메인 슬라이드(#featured)로. 못 받아 오면 띠를 숨기고 바로가기만 보입니다.
+// 필름 띠: 사진첩 메인에 걸렸던 앨범 대표 사진 (왼쪽이 가장 최근). 누르면 그 행사 앨범으로. 못 받아 오면 띠를 숨기고 바로가기만 보입니다.
 fetch('/api/filmstrip').then(r => r.ok ? r.json() : null).then(d => {
   const list = (d && d.albums) || [];
   if (!list.length) return;
   const box = document.getElementById('frames');
   list.forEach(a => {
     const link = document.createElement('a');
-    link.href = 'https://photos.ksmych.org/#featured';
+    link.href = 'https://photos.ksmych.org/album.html?id=' + encodeURIComponent(a.id);
     const img = document.createElement('img');
     img.src = '/img/thumb/' + encodeURIComponent(a.cover); img.alt = ''; img.loading = 'lazy';
     const name = document.createElement('span');
@@ -355,6 +441,30 @@ fetch('/api/filmstrip').then(r => r.ok ? r.json() : null).then(d => {
   });
   document.getElementById('film').hidden = false;
 }).catch(() => {});
+</script>
+<script>
+// 주일 설교: 유튜브 채널 ID(UC로 시작)를 넣으면 그 채널의 최근 영상이 나옵니다.
+const YT_CHANNEL_ID = '';
+if (/^UC[\w-]{22}$/.test(YT_CHANNEL_ID)) {
+  const v = document.getElementById('sermon-video');
+  const f = document.createElement('iframe');
+  f.src = 'https://www.youtube.com/embed/videoseries?list=UU' + YT_CHANNEL_ID.slice(2);
+  f.title = '경산목양교회 주일 설교'; f.loading = 'lazy'; f.allowFullscreen = true;
+  v.appendChild(f); v.hidden = false;
+  document.getElementById('sermon-wait').hidden = true;
+  const url = 'https://www.youtube.com/channel/' + YT_CHANNEL_ID;
+  const b = document.getElementById('yt-btn'); b.href = url; b.hidden = false;
+  for (const l of document.querySelectorAll('.yt-menu')) { l.href = url; l.target = '_blank'; l.rel = 'noopener'; }
+}
+</script>
+<script>
+// 전체 메뉴 열고 닫기. 메뉴에서 하나를 고르면 닫힙니다.
+(function () {
+  const btn = document.getElementById('menu-btn'), box = document.getElementById('allmenu');
+  const set = open => { box.hidden = !open; btn.setAttribute('aria-expanded', open); };
+  btn.addEventListener('click', () => set(box.hidden));
+  box.addEventListener('click', e => { if (e.target.closest('a')) set(false); });
+})();
 </script>
 </body>
 </html>
