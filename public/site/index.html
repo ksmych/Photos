@@ -121,7 +121,7 @@
     }
     .btn.secondary { background: #fff; color: var(--primary); }
     [hidden] { display: none !important; }
-    .wait .ln { white-space: nowrap; display: block; }
+    .wait .ln, .lead .ln { white-space: nowrap; display: block; }
     .video .wait { flex-direction: column; }
     /* 첫 화면 큰 바로가기 3개 */
     .quick3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 1.2rem; }
@@ -261,7 +261,7 @@
   <!-- 4. 갤러리 -->
   <section class="screen s4" id="photos">
     <h2 class="big">우리들의 이야기</h2>
-    <p class="lead small">교회 행사와 각 부서의 모습을 사진으로 나눕니다.</p>
+    <p class="lead small"><span class="ln">교회 행사와 각 부서의 모습을</span><span class="ln">사진으로 나눕니다.</span></p>
     <div class="film" id="film" hidden>
       <div class="frames" id="frames"></div>
     </div>
