@@ -121,6 +121,7 @@
     }
     .btn.secondary { background: #fff; color: var(--primary); }
     [hidden] { display: none !important; }
+    .wait .ln { white-space: nowrap; }
     /* 첫 화면 큰 바로가기 3개 */
     .quick3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 1.2rem; }
     .quick3 a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; min-height: 96px; padding: 0.8rem 0.3rem;
@@ -252,7 +253,7 @@
   <!-- 3. 주일 설교 영상 -->
   <section class="screen s3" id="sermon">
     <h2 class="big">주일 설교</h2>
-    <div class="video" id="sermon-video"><p class="wait" id="sermon-wait">교회 유튜브 채널을 준비하고 있습니다.<br>곧 이곳에서 주일 설교를 보실 수 있습니다.</p></div>
+    <div class="video" id="sermon-video"><p class="wait" id="sermon-wait"><span class="ln">교회 유튜브 채널을</span><br><span class="ln">준비하고 있습니다.</span><br><span class="ln">곧 이곳에서 주일설교를</span><br><span class="ln">보실 수 있습니다.</span></p></div>
     <div class="btns center"><a class="btn secondary" id="yt-btn" href="#" target="_blank" rel="noopener" hidden>유튜브에서 지난 설교 보기</a></div>
   </section>
 
