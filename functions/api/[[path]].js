@@ -718,7 +718,7 @@ const BACKUP_TABLE = `CREATE TABLE IF NOT EXISTS backups (
 
 async function backupApi(parts, method, request, env) {
   const auth = request.headers.get('authorization') || '';
-  if (!env.BACKUP_TOKEN || !timingSafeEqualHex(auth, `Bearer ${env.BACKUP_TOKEN}`)) return fail(401, 'unauthorized');
+  if (!env.KSMYCH_GOOGLE_DRIVE_BACKUP_TOKEN || !timingSafeEqualHex(auth, `Bearer ${env.KSMYCH_GOOGLE_DRIVE_BACKUP_TOKEN}`)) return fail(401, 'unauthorized');
   await env.DB.prepare(BACKUP_TABLE).run();
   const [res, id, action] = parts;
 

@@ -81,4 +81,4 @@ Cloudflare 로 옮기고 사진을 새 사진첩에 다시 올린 뒤 지울 예
 교회 구글 계정의 Apps Script(`scripts/drive_backup.gs`)가 한 시간마다 `/api/backup/*` 를 불러,
 사이트에 보이는 좋은 사진의 **원본**을 공유 드라이브 "경산목양교회 사진첩 › 부서 › 앨범" 폴더에 넣습니다.
 넣은 사진은 D1 `backups` 표에 적혀 다시 넣지 않습니다. 사이트에서 사진을 지워도 드라이브 원본은 남습니다.
-열쇠는 Pages 비밀값 `BACKUP_TOKEN` (Apps Script 의 `setup` 실행 기록에 나옴).
+열쇠는 Pages 비밀값 `KSMYCH_GOOGLE_DRIVE_BACKUP_TOKEN` (Apps Script 의 `setup` 실행 기록에 나옴).
