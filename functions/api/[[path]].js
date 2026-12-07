@@ -31,6 +31,7 @@ export async function onRequest(context) {
     const user = await getUser(request, env);
     if (parts[0] === 'manage') return await manage(parts.slice(1), method, request, env, user);
     if (parts[0] === 'qc') return await qcApi(parts.slice(1), method, request, env);
+    if (parts[0] === 'backup') return await backupApi(parts.slice(1), method, request, env);
     return await publicApi(parts, method, request, env, user);
   } catch (err) {
     console.error(err);
@@ -699,6 +700,67 @@ async function qcApi(parts, method, request, env) {
       await env.DB.prepare('DELETE FROM photos WHERE id = ?').bind(p.id).run();
     }
     return json({ ok: true, deleted: results.length });
+  }
+
+  return fail(404, 'not found');
+}
+
+/* ───────────── 구글 드라이브 원본 보관 API (교회 구글 계정의 Apps Script 전용) ───────────── */
+// 사이트에 보이는 좋은 사진의 원본을 공유 드라이브 "경산목양교회 사진첩 › 부서 › 앨범" 에 넣습니다.
+// Apps Script 가 한 시간마다 아직 안 넣은 사진을 묻고(pending), 원본을 받아(orig) 드라이브에 넣은 뒤 알려 줍니다(done).
+// 사이트에서 사진을 지워도 드라이브의 원본은 그대로 남습니다.
+
+const BACKUP_TABLE = `CREATE TABLE IF NOT EXISTS backups (
+  photo_id      TEXT PRIMARY KEY,
+  drive_file_id TEXT,
+  backed_at     TEXT NOT NULL DEFAULT (datetime('now'))
+)`;
+
+async function backupApi(parts, method, request, env) {
+  const auth = request.headers.get('authorization') || '';
+  if (!env.BACKUP_TOKEN || !timingSafeEqualHex(auth, `Bearer ${env.BACKUP_TOKEN}`)) return fail(401, 'unauthorized');
+  await env.DB.prepare(BACKUP_TABLE).run();
+  const [res, id, action] = parts;
+
+  if (res === 'pending' && method === 'GET') {
+    const limit = Math.min(Math.max(parseInt(new URL(request.url).searchParams.get('limit'), 10) || 50, 1), 200);
+    const { results } = await env.DB.prepare(
+      `SELECT p.id, p.orig_name, p.orig_type, p.orig_size, p.sort,
+         a.id AS album_id, a.title AS album_title, a.event_date,
+         d.id AS dept_id, d.name AS dept_name, d.sort AS dept_sort
+       FROM photos p JOIN albums a ON a.id = p.album_id JOIN depts d ON d.id = a.dept_id
+       LEFT JOIN backups b ON b.photo_id = p.id
+       WHERE b.photo_id IS NULL AND ${SHOWN} AND ${VISIBLE}
+       ORDER BY a.event_date, a.created_at, p.sort, p.created_at
+       LIMIT ?`
+    ).bind(limit).all();
+    const left = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM photos p JOIN albums a ON a.id = p.album_id
+       LEFT JOIN backups b ON b.photo_id = p.id
+       WHERE b.photo_id IS NULL AND ${SHOWN} AND ${VISIBLE}`
+    ).first();
+    return json({ photos: results, remaining: left.n });
+  }
+
+  if (res === 'photos' && id && action === 'orig' && method === 'GET') {
+    const photo = await env.DB.prepare('SELECT orig_key, orig_type FROM photos WHERE id = ?').bind(id).first();
+    if (!photo) return fail(404, 'not found');
+    const obj = await env.PHOTOS.get(photo.orig_key);
+    if (!obj) return fail(404, 'not found');
+    return new Response(obj.body, {
+      headers: { 'content-type': photo.orig_type || 'application/octet-stream', 'cache-control': 'no-store' },
+    });
+  }
+
+  if (res === 'done' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const items = Array.isArray(body.items) ? body.items.slice(0, 200) : [];
+    const stmts = items.filter(it => it && typeof it.id === 'string').map(it => env.DB.prepare(
+      `INSERT INTO backups (photo_id, drive_file_id) VALUES (?, ?)
+       ON CONFLICT(photo_id) DO UPDATE SET drive_file_id = excluded.drive_file_id, backed_at = datetime('now')`
+    ).bind(it.id, String(it.file_id || '').slice(0, 100)));
+    if (stmts.length) await env.DB.batch(stmts);
+    return json({ ok: true, saved: stmts.length });
   }
 
   return fail(404, 'not found');
