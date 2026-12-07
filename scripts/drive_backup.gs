@@ -8,7 +8,7 @@
  * 처음 한 번:
  *   1. 아래 DRIVE_URL 에 공유 드라이브 주소를 붙여 넣고 저장합니다.
  *   2. 위쪽 함수 고르는 칸에서 setup 을 고르고 ▶실행 → 권한 허락.
- *   3. 실행 기록에 나온 "보관 열쇠"를 Cloudflare Pages 비밀값 BACKUP_TOKEN 에 넣습니다.
+ *   3. 실행 기록에 나온 "보관 열쇠"를 Cloudflare Pages 비밀값 GDRIVE_BACKUP_TOKEN 에 넣습니다.
  *   4. backupNow 를 한 번 실행해 사진이 들어가는지 봅니다.
  */
 
@@ -36,7 +36,7 @@ function setup() {
   ScriptApp.newTrigger('backupNow').timeBased().everyHours(1).create();
 
   Logger.log('준비 끝. 한 시간마다 자동으로 원본을 넣습니다.');
-  Logger.log('보관 열쇠 (Cloudflare Pages 비밀값 BACKUP_TOKEN 에 넣으세요): ' + token);
+  Logger.log('보관 열쇠 (Cloudflare Pages 비밀값 GDRIVE_BACKUP_TOKEN 에 넣으세요): ' + token);
 }
 
 function backupNow() {
@@ -128,7 +128,7 @@ function api_(method, path, body) {
     opt.payload = JSON.stringify(body);
   }
   const r = UrlFetchApp.fetch(SITE_URL + path, opt);
-  if (r.getResponseCode() === 401) throw new Error('보관 열쇠가 맞지 않습니다. Cloudflare 의 BACKUP_TOKEN 을 확인해 주세요.');
+  if (r.getResponseCode() === 401) throw new Error('보관 열쇠가 맞지 않습니다. Cloudflare 의 GDRIVE_BACKUP_TOKEN 을 확인해 주세요.');
   if (r.getResponseCode() !== 200) throw new Error('사진첩 응답 오류 ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
   return JSON.parse(r.getContentText());
 }
