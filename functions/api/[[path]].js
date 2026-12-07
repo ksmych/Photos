@@ -706,7 +706,7 @@ async function qcApi(parts, method, request, env) {
 }
 
 /* ───────────── 구글 드라이브 원본 보관 API (교회 구글 계정의 Apps Script 전용) ───────────── */
-// 사이트에 보이는 좋은 사진의 원본을 공유 드라이브 "경산목양교회 사진첩 › 부서 › 앨범" 에 넣습니다.
+// 사진첩에 올라온 사진은 자동 선별 결과와 상관없이 모두 원본을 공유 드라이브 "경산목양교회 사진첩 › 부서 › 앨범" 에 넣습니다 (목사님 결정 2026-12-07: 선별은 올리기 전에 이미 함).
 // Apps Script 가 한 시간마다 아직 안 넣은 사진을 묻고(pending), 원본을 받아(orig) 드라이브에 넣은 뒤 알려 줍니다(done).
 // 사이트에서 사진을 지워도 드라이브의 원본은 그대로 남습니다.
 
@@ -730,14 +730,14 @@ async function backupApi(parts, method, request, env) {
          d.id AS dept_id, d.name AS dept_name, d.sort AS dept_sort
        FROM photos p JOIN albums a ON a.id = p.album_id JOIN depts d ON d.id = a.dept_id
        LEFT JOIN backups b ON b.photo_id = p.id
-       WHERE b.photo_id IS NULL AND ${SHOWN} AND ${VISIBLE}
+       WHERE b.photo_id IS NULL
        ORDER BY a.event_date, a.created_at, p.sort, p.created_at
        LIMIT ?`
     ).bind(limit).all();
     const left = await env.DB.prepare(
       `SELECT COUNT(*) AS n FROM photos p JOIN albums a ON a.id = p.album_id
        LEFT JOIN backups b ON b.photo_id = p.id
-       WHERE b.photo_id IS NULL AND ${SHOWN} AND ${VISIBLE}`
+       WHERE b.photo_id IS NULL`
     ).first();
     return json({ photos: results, remaining: left.n });
   }
