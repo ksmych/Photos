@@ -2,8 +2,11 @@
  * 경산목양교회 사진첩 → 구글 공유 드라이브 원본 보관
  *
  * 교회 구글 계정(admin@ksmych.org)의 script.google.com 에 붙여 넣어 씁니다.
- * 한 시간마다 사진첩에 공개된 좋은 사진 중 아직 안 넣은 사진의 원본을
- * 공유 드라이브 "경산목양교회 사진첩 › 부서 › 20261207_행사이름" 폴더에 넣습니다.
+ * 한 시간마다 사진첩에 올라온 사진 중 아직 안 넣은 사진의 원본을
+ * 공유 드라이브 "경산목양교회 사진첩 › 부서 › 2026 › 20261207_행사이름" 폴더에 넣습니다.
+ * (자동 선별에서 빠져 7일 뒤 지워질 사진은 사진첩이 알려 주지 않으므로 넣지 않습니다.)
+ *
+ * 새 버전을 붙여 넣을 때: DRIVE_URL 은 한 번 맞게 실행되면 기억해 두므로 다시 넣지 않아도 됩니다.
  *
  * 처음 한 번:
  *   1. 아래 DRIVE_URL 에 공유 드라이브 주소를 붙여 넣고 저장합니다.
@@ -52,6 +55,7 @@ function backupNow() {
 function run_() {
   const start = Date.now();
   const root = driveFolder_();
+  tidyYears_(root);
   let saved = 0;
 
   while (Date.now() - start < MAX_RUN_MS) {
@@ -76,7 +80,8 @@ function run_() {
           throw new Error('원본을 받지 못했습니다 (' + r.getResponseCode() + '): ' + p.id);
         } else {
           const deptFolder = folder_(root, 'dept:' + p.dept_id, p.dept_name);
-          const albumFolder = folder_(deptFolder, 'album:' + p.album_id, p.album_title);
+          const yearFolder = folder_(deptFolder, 'year:' + p.dept_id + ':' + year_(p), year_(p));
+          const albumFolder = folder_(yearFolder, 'album:' + p.album_id, p.album_title);
           const blob = r.getBlob().setName(p.orig_name || (p.id + '.jpg'));
           const file = albumFolder.createFile(blob);
           file.setDescription('사진첩 사진 ' + p.id);
@@ -99,6 +104,7 @@ function folder_(parent, key, name) {
       const f = DriveApp.getFolderById(id);
       if (!f.isTrashed()) {
         if (f.getName() !== name) f.setName(name);
+        if (!isIn_(f, parent)) f.moveTo(parent); // 연도 폴더가 생기기 전에 만든 폴더는 옮김
         return f;
       }
     } catch (e) { /* 지워졌으면 새로 만듦 */ }
@@ -109,10 +115,46 @@ function folder_(parent, key, name) {
   return f;
 }
 
+// 부서 폴더 바로 아래에 있는 "20261207_행사" 폴더를 그 해 연도 폴더 안으로 옮깁니다.
+// (연도 폴더를 쓰기 전에 만든 폴더 정리용. 이미 정리돼 있으면 아무것도 안 함)
+function tidyYears_(root) {
+  const depts = root.getFolders();
+  while (depts.hasNext()) {
+    const dept = depts.next();
+    const albums = dept.getFolders();
+    const move = [];
+    while (albums.hasNext()) {
+      const a = albums.next();
+      const m = a.getName().match(/^(\d{4})\d{4}_/);
+      if (m) move.push([a, m[1]]);
+    }
+    for (const [a, y] of move) {
+      const same = dept.getFoldersByName(y);
+      a.moveTo(same.hasNext() ? same.next() : dept.createFolder(y));
+    }
+  }
+}
+
+function isIn_(folder, parent) {
+  const it = folder.getParents();
+  while (it.hasNext()) if (it.next().getId() === parent.getId()) return true;
+  return false;
+}
+
+// 행사 날짜의 연도 (없으면 앨범 이름 앞 8자리, 그것도 없으면 '연도 없음')
+function year_(p) {
+  const m = String(p.event_date || '').match(/^(\d{4})/) || String(p.album_title || '').match(/^(\d{4})\d{4}_/);
+  return m ? m[1] : '연도 없음';
+}
+
 function driveFolder_() {
+  const props = PropertiesService.getScriptProperties();
   const m = String(DRIVE_URL).match(/folders\/([A-Za-z0-9_-]+)/);
-  if (!m) throw new Error('DRIVE_URL 에 공유 드라이브 주소를 붙여 넣어 주세요.');
-  return DriveApp.getFolderById(m[1]);
+  const id = m ? m[1] : props.getProperty('DRIVE_ID');
+  if (!id) throw new Error('DRIVE_URL 에 공유 드라이브 주소를 붙여 넣어 주세요.');
+  const f = DriveApp.getFolderById(id);
+  props.setProperty('DRIVE_ID', id);
+  return f;
 }
 
 function token_() {
