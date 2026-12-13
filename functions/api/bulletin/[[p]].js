@@ -35,7 +35,14 @@ const prop = (page, name) => page.properties && page.properties[name];
 const CHECK = '홈페이지 공개';
 // '파일과 미디어' 칸의 원본 주보를 그대로 보여 줍니다. (예전 '홈페이지용' 이름 가린 그림은 더 쓰지 않습니다)
 const SOURCES = ['파일과 미디어', '주보'];
-const isPublic = page => !!(prop(page, CHECK) && prop(page, CHECK).checkbox);
+// 목사님 요청(2026-12-13): 주보를 목·금요일에 미리 올려도, 그 주일 전날인 토요일 0시(한국 시간)부터 보입니다.
+// 주보 날짜(제목 앞 YYYYMMDD 또는 '날짜' 칸)가 주일이므로 하루 전 0시가 공개 시각입니다.
+const released = page => {
+  const d = dateOf(page);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return true;
+  return Date.now() >= Date.parse(d + 'T00:00:00+09:00') - 86400000;
+};
+const isPublic = page => !!(prop(page, CHECK) && prop(page, CHECK).checkbox) && released(page);
 const pageFiles = page => {
   for (const name of SOURCES) {
     const files = ((prop(page, name) || {}).files || [])
@@ -96,6 +103,7 @@ export async function onRequestGet(context) {
         return out({ bulletins: [], reason: "'홈페이지 공개'에 체크된 주보가 없음" }, 200, { 'Cache-Control': 'no-store' });
       }
       const bulletins = rows
+        .filter(released)
         .map(p => ({ id: p.id.replace(/-/g, ''), date: dateOf(p) || null, title: titleOf(p) }))
         .sort((x, y) => String(y.date).localeCompare(String(x.date)));
       res = out({ bulletins });
