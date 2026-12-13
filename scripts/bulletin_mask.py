@@ -1,6 +1,8 @@
 """주보 이름 칸 자동 가리기.
 
-노션 교회사역_DB에서 '홈페이지 공개'에 체크되었지만 '홈페이지용' 칸이 빈 주보를 찾아,
+노션 교회사역_DB에서 '파일과 미디어'에 주보 그림(PNG·JPG)이 올라왔지만 '홈페이지용' 칸이 빈 주보를 찾아,
+('홈페이지 공개' 체크는 더 이상 보지 않습니다. 목사님은 주보를 다 만든 뒤에 그림 파일로 올리므로
+ 그림이 올라온 주보는 완성본입니다.)
 1면 왼쪽 아래 하늘색 테두리 칸(지난주 예물·새가족 소식) 안쪽을 통째로 안내 문구로 덮은 뒤
 '홈페이지용' 칸에 넣습니다. 홈페이지는 '홈페이지용' 칸의 그림만 보여 줍니다.
 
@@ -20,10 +22,10 @@ import uuid
 from PIL import Image, ImageDraw, ImageFont
 
 NOTION = "https://api.notion.com/v1"
-CHECK = "홈페이지 공개"
 WEB = "홈페이지용"
 STATUS = "홈페이지 처리"
 SOURCES = ["파일과 미디어", "주보"]
+IMAGE_EXT = (".png", ".jpg", ".jpeg")
 MESSAGE = ["헌금자 명단과 새가족 소식은", "교회 주보를 참고해 주세요."]
 FONTS = [
     "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf",
@@ -35,6 +37,10 @@ FONTS = [
 
 class NotFound(Exception):
     pass
+
+
+class NotReady(Exception):
+    """아직 그림 파일(PNG·JPG)이 없음. 실패로 적지 않고 다음에 다시 봄."""
 
 
 # ───────────── 그림: 테두리 찾아 덮기 ─────────────
@@ -212,7 +218,7 @@ def todo():
     db = os.environ["NOTION_BULLETIN_DB"]
     data = notion(f"/databases/{db}/query", {
         "filter": {"and": [
-            {"property": CHECK, "checkbox": {"equals": True}},
+            {"property": SOURCES[0], "files": {"is_not_empty": True}},
             {"property": WEB, "files": {"is_empty": True}},
             {"property": STATUS, "rich_text": {"does_not_contain": "실패"}},
         ]},
@@ -223,13 +229,12 @@ def todo():
 
 def process(page):
     title = "".join(t["plain_text"] for p in page["properties"].values() if p.get("type") == "title" for t in p["title"])
-    files = source_files(page)
+    # 그림 파일(PNG·JPG)만 씁니다. PDF·한글 파일 등은 무시하고, 그림이 하나도 없으면 아직 안 올린 것으로 봅니다.
+    files = [(n, u) for n, u in source_files(page) if n.lower().split("?")[0].endswith(IMAGE_EXT)]
     if not files:
-        raise NotFound("주보 그림이 없음")
+        raise NotReady()
     images, hits = [], 0
     for i, (name, url) in enumerate(files):
-        if name.lower().endswith(".pdf"):
-            raise NotFound("PDF 주보는 자동으로 가릴 수 없음 (그림 파일로 올려 주세요)")
         im = Image.open(io.BytesIO(download(url)))
         try:
             im = mask(im)
@@ -258,6 +263,8 @@ def main():
             files = process(page)
             set_status(page["id"], "자동 가림 완료", files)
             print("완료", page["id"])
+        except NotReady:
+            print("그림 없음, 건너뜀", page["id"])
         except NotFound as e:
             set_status(page["id"], f"자동 가림 실패: {e}. 이름 칸을 가린 그림을 '홈페이지용' 칸에 직접 넣어 주세요.")
             print("실패", page["id"], e)
