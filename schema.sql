@@ -77,6 +77,13 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT
 );
 
+-- 구글 드라이브 공유 드라이브에 원본을 넣은 사진 (Apps Script 가 /api/backup 으로 기록)
+CREATE TABLE IF NOT EXISTS backups (
+  photo_id      TEXT PRIMARY KEY,
+  drive_file_id TEXT,
+  backed_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS photos_album ON photos (album_id, sort);
 CREATE INDEX IF NOT EXISTS photos_qc ON photos (qc_status);
 
