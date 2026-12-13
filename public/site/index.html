@@ -384,7 +384,7 @@
   <p class="small">고유번호 515-82-65082 · © 2026 경산목양교회</p>
 </div></footer>
 <script>
-// 노션에서 '홈페이지 공개'로 체크한 최신 주보를 보여 줍니다. 없으면 기본 소식을 그대로 둡니다.
+// 노션에 올린 주보(토요일부터 공개) 중 최신 주보를 보여 줍니다. 없으면 기본 소식을 그대로 둡니다.
 fetch('/api/bulletin').then(r => r.ok ? r.json() : null).then(d => {
   const list = (d && d.bulletins) || [];
   if (!list.length) return;
