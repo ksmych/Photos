@@ -71,11 +71,6 @@ npm run dev            # http://localhost:8788
 
 로컬에서는 `.dev.vars` 의 `DEV_USER_EMAIL` 로 로그인한 것으로 봅니다 (localhost 에서만).
 
-## 예전 사이트
-
-`index.html`, `dept.html`, `css/`, `js/`, `photos/`, `manifest.json` 은 GitHub Pages 로 돌던 예전 사진첩입니다.
-Cloudflare 로 옮기고 사진을 새 사진첩에 다시 올린 뒤 지울 예정입니다.
-
 ## 원본 보관 (구글 공유 드라이브)
 
 교회 구글 계정의 Apps Script(`scripts/drive_backup.gs`)가 한 시간마다 `/api/backup/*` 를 불러,
