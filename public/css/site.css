@@ -43,6 +43,8 @@ h2 { font-size: 1.2rem; margin: 1.8rem 0 0.8rem; }
 /* 교회 대문(ksmych.org)으로 가는 버튼: 늘 보이게, 색을 채워 눈에 띄게 */
 .church-btn { font-size: 0.9rem; font-weight: 700; color: #fff; background: var(--primary); border: 2px solid var(--primary); border-radius: 999px; padding: 0.35rem 0.95rem; text-decoration: none; white-space: nowrap; }
 .church-btn:hover { opacity: 0.9; }
+/* 2026-12-20 목사님 요청: 교회에 홈페이지를 알리기 전까지 버튼을 숨깁니다. 다시 보이게 하려면 아래 한 줄만 지우면 됩니다. */
+.church-btn { display: none !important; }
 @media (max-width: 430px) {
   .logo span { display: none; }
   .logo { font-size: 0.95rem; }
