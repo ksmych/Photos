@@ -62,14 +62,11 @@
     let timer = null;
     const backdrop = h('img', { class: 'backdrop', alt: '' });
     const center = h('img', { class: 'center', alt: `${album.title} 사진` });
-    const dots = h('div', { class: 'dots' }, photos.length > 1 ? photos.map((_, n) =>
-      h('button', { class: 'dot', 'aria-label': `${n + 1}번째 사진`, onclick: () => { show(n); restart(); } })) : []);
     const at = n => photos[(n + photos.length) % photos.length];
     const show = n => {
       i = (n + photos.length) % photos.length;
       center.src = img('web', at(i).id);
       backdrop.src = img('thumb', at(i).id);
-      [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
       new Image().src = img('web', at(i + 1).id);
       new Image().src = img('thumb', at(i + 1).id);
     };
@@ -86,7 +83,6 @@
     }
     $('#featured').append(frame,
       h('div', { class: 'frame-meta' }, `${dept ? dept.name + ' · ' : ''}${album.title}`),
-      dots,
       h('a', { class: 'btn secondary small', href: `/album.html?id=${encodeURIComponent(album.id)}` }, '이 앨범 모두 보기'));
     show(start);
     restart();
