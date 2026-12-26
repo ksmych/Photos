@@ -51,6 +51,10 @@ h2 { font-size: 1.2rem; margin: 1.8rem 0 0.8rem; }
   .site-header .inner { gap: 0.4rem; padding: 0 10px; }
   .home-btn, .church-btn { font-size: 0.82rem; padding: 0.3rem 0.6rem; }
 }
+/* 휴대폰을 가로로 볼 때 첫 화면: 머리말도 함께 올라가 사진이 화면을 넓게 씁니다 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .home-page .site-header { position: static; }
+}
 @media (min-width: 1000px) {
   #nav { display: flex; }
   .home-btn { display: none; }
