@@ -12,6 +12,7 @@
 
   renderTree();
   renderMusic();
+  renderHero();
   if (data.featured && data.featured.photos.length) renderFrame(data.featured);
   else $('#featured').append(h('div', { class: 'frame' }, h('div', { class: 'frame-inner empty' }, '사진이 올라오면 여기에 보입니다')));
 
@@ -19,6 +20,16 @@
   if (others.length) {
     $('#recent').append(...others.map(albumCard));
     $('#recent-wrap').hidden = false;
+  }
+
+  // 맨 위 대문 배너: 관리자가 따로 고른 사진, 없으면 메인 앨범의 대표 사진
+  function renderHero() {
+    const f = data.featured;
+    const id = data.hero || (f && f.photos.length ? f.album.cover : null);
+    if (!id) return;
+    const hero = $('#hero-img');
+    hero.src = img('web', id);
+    hero.hidden = false;
   }
 
   // 오른쪽: 📁 부서 └ 앨범
@@ -52,11 +63,8 @@
   // 가운데: 액자 슬라이드쇼. 사진을 자르지 않고 액자에 꽉 차게 보여 주고, 남는 자리는 같은 사진을 흐리게 깔아 채웁니다.
   function renderFrame({ album, photos }) {
     const dept = data.depts.find(d => d.id === album.dept_id);
-    const hero = $('#hero-img');
-    // 대표 사진(관리자가 고른 사진, 없으면 첫 사진)을 크게 보여 주고 슬라이드쇼도 그 사진부터
+    // 슬라이드쇼는 앨범의 대표 사진(관리자가 고른 사진, 없으면 첫 사진)부터
     const start = Math.max(0, photos.findIndex(p => p.id === album.cover));
-    hero.src = img('web', photos[start].id);
-    hero.hidden = false;
 
     let i = 0;
     let timer = null;

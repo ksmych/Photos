@@ -203,6 +203,9 @@ main.home { max-width: 1400px; }
 .thumbs .t.cover img { outline: 4px solid #e0a800; outline-offset: -4px; }
 .thumbs .t.cover .mv.star { background: #e0a800; border-color: #e0a800; color: #fff; }
 .thumbs .t.cover::before { content: '★ 대표 사진'; position: absolute; top: 4px; left: 4px; z-index: 1; padding: 2px 8px; border-radius: 6px; background: #e0a800; color: #fff; font-size: 0.75rem; font-weight: 700; }
+.thumbs .t.hero-pick .mv.banner { background: var(--ok); border-color: var(--ok); color: #fff; }
+.thumbs .t.hero-pick::after { content: '대문 배너'; position: absolute; top: 32px; left: 4px; padding: 2px 8px; border-radius: 6px; background: var(--ok); color: #fff; font-size: 0.75rem; font-weight: 700; }
+.hero-preview { display: block; width: 100%; max-width: 640px; aspect-ratio: 100 / 38; object-fit: cover; border-radius: 8px; margin: 0.5rem 0; }
 
 /* 첫 화면 오른쪽: 찬양 영상 */
 #music { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--line); }

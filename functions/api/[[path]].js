@@ -123,6 +123,18 @@ async function currentFeatured(env) {
   return pack(newest, row);
 }
 
+// 관리자가 따로 고른 대문 배너 사진(settings 'hero'). 메인 앨범이 바뀌어도 그대로입니다.
+// 첫 화면은 누구나 보므로, 전체 공개 부서의 보이는 사진일 때만 showing 이 참입니다. 고르지 않았거나 지워졌으면 null.
+async function heroPick(env) {
+  const row = await env.DB.prepare(
+    `SELECT p.id AS photo_id, a.title AS album_title, d.name AS dept_name,
+       (${SHOWN} AND ${VISIBLE} AND d.access = 'public') AS showing
+     FROM settings s JOIN photos p ON p.id = s.value JOIN albums a ON a.id = p.album_id JOIN depts d ON d.id = a.dept_id
+     WHERE s.key = 'hero'`
+  ).first();
+  return row ? { ...row, showing: !!row.showing } : null;
+}
+
 const publicDept = d => ({ id: d.id, name: d.name, access: d.access, locked: d.access !== 'public' });
 
 /* ───────────── 공개 API ───────────── */
@@ -165,7 +177,11 @@ async function publicApi(parts, method, request, env, user) {
       }
     }
     const yt = await env.DB.prepare("SELECT value FROM settings WHERE key = 'youtube'").first();
-    return json({ depts: depts.map(publicDept), featured, recent, tree, youtube: yt ? yt.value : null });
+    const hero = await heroPick(env);
+    return json({
+      depts: depts.map(publicDept), featured, recent, tree, youtube: yt ? yt.value : null,
+      hero: hero && hero.showing ? hero.photo_id : null,
+    });
   }
 
   // 교회 대문 맨 아래 필름 띠: 그동안 메인에 걸렸던 앨범을 최근 것부터 (공개 부서만, 대표 사진 1장씩)
@@ -393,7 +409,7 @@ async function manage(parts, method, request, env, user) {
       return json({ ok: true });
     }
 
-    // 대표 사진 정하기: 순서는 그대로 두고 첫 화면 큰 사진·앨범 표지만 바꿉니다. photo_id 가 없으면 자동(첫 사진)으로
+    // 대표 사진 정하기: 순서는 그대로 두고 앨범 표지만 바꿉니다(대문 배너를 따로 고르지 않았으면 메인 앨범의 대표 사진이 대문 배너에도 나옴). photo_id 가 없으면 자동(첫 사진)으로
     if (action === 'cover' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const pid = body.photo_id ? String(body.photo_id) : '';
@@ -460,6 +476,31 @@ async function manage(parts, method, request, env, user) {
     if (!isAdmin(user)) return fail(403, '관리자만 할 수 있습니다');
     await env.DB.prepare('DELETE FROM featured').run();
     return json({ featured: await currentFeatured(env) });
+  }
+
+  // 대문 배너 사진 고르기: photo_id 가 없으면 취소(메인 앨범의 대표 사진으로)
+  if (res === 'hero' && !id && method === 'GET') {
+    if (!isAdmin(user)) return fail(403, '관리자만 할 수 있습니다');
+    return json({ hero: await heroPick(env) });
+  }
+  if (res === 'hero' && !id && method === 'POST') {
+    if (!isAdmin(user)) return fail(403, '관리자만 할 수 있습니다');
+    const body = await request.json().catch(() => ({}));
+    const pid = body.photo_id ? String(body.photo_id) : '';
+    if (!pid) {
+      await env.DB.prepare("DELETE FROM settings WHERE key = 'hero'").run();
+      return json({ hero: null });
+    }
+    const photo = await env.DB.prepare(
+      `SELECT d.access, (${SHOWN} AND ${VISIBLE}) AS visible
+       FROM photos p JOIN albums a ON a.id = p.album_id JOIN depts d ON d.id = a.dept_id WHERE p.id = ?`
+    ).bind(pid).first();
+    if (!photo) return fail(404, '없는 사진입니다');
+    if (photo.access !== 'public') return fail(400, '대문 배너는 누구나 보는 자리라 전체 공개 부서의 사진만 걸 수 있습니다');
+    if (!photo.visible) return fail(400, '사이트에 보이는 사진만 대문 배너로 걸 수 있습니다. 빠졌거나 검사 중인 사진인지 확인해 주세요');
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('hero', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .bind(pid).run();
+    return json({ hero: await heroPick(env) });
   }
 
   // 첫 화면 오른쪽 찬양 영상 (유튜브). 주소를 넣으면 영상 번호만 뽑아 저장, 빈 값이면 없앰
