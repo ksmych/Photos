@@ -59,7 +59,7 @@
 
   async function albumPanel(a) {
     const { photos } = await api(`/api/manage/albums/${a.id}`);
-    const canHero = a.status !== 'rejected' && deptPublic(a.dept_id);
+    a.photos = photos;   // 대문 배너 고르기 창에서도 씁니다
     const FLAG = { blurry: '흔들림', dark: '어두움', bright: '너무 밝음', duplicate: '비슷한 사진', eyes_closed: '눈 감음', error: '검사 실패' };
     const shown = () => photos.filter(p => !p.hidden).length;
     const summary = h('div', { class: 'meta' });
@@ -67,7 +67,7 @@
       const waiting = photos.filter(p => p.qc_status === 'pending').length;
       summary.textContent = waiting
         ? `자동 선별 중… (${waiting}장 남음). 몇 분 뒤 새로 고쳐 주세요.`
-        : `사이트에 보일 사진 ${shown()}장 / 뺀 사진 ${photos.length - shown()}장. 사진을 누르면 넣고 뺄 수 있습니다. 사진을 끌어다 놓거나(휴대폰은 꾹 누른 뒤 끌기) ◀ ▶ 로 순서를 바꾸고, "★ 대표" 를 누른 사진이 앨범 표지가 됩니다(순서는 그대로). 고르지 않으면 첫 사진이 대표입니다.${canHero ? ' "대문 배너" 를 누른 사진은 첫 화면 맨 위 넓은 자리에 걸립니다.' : ''} 자동으로 빠진 사진은 7일 뒤 지워집니다.`;
+        : `사이트에 보일 사진 ${shown()}장 / 뺀 사진 ${photos.length - shown()}장. 사진을 누르면 넣고 뺄 수 있습니다. 사진을 끌어다 놓거나(휴대폰은 꾹 누른 뒤 끌기) ◀ ▶ 로 순서를 바꾸고, "★ 대표" 를 누른 사진이 앨범 표지가 됩니다(순서는 그대로). 고르지 않으면 첫 사진이 대표입니다. 자동으로 빠진 사진은 7일 뒤 지워집니다.`;
     };
     let coverPick = a.cover_pick || null;
     const thumbs = h('div', { class: 'thumbs' }, photos.map(p => {
@@ -110,9 +110,6 @@
         mv('◀', '앞으로', () => photos.indexOf(p) - 1),
         h('button', { class: 'mv star', type: 'button', title: '대표 사진으로 (한 번 더 누르면 취소)', onclick: e => { e.stopPropagation(); pickCover(p); } }, '★ 대표'),
         mv('▶', '뒤로', () => photos.indexOf(p) + 1)));
-      if (canHero) t.append(h('div', { class: 'moves' },
-        h('button', { class: 'mv banner', type: 'button', title: '첫 화면 맨 위 대문 배너로 (한 번 더 누르면 취소)',
-          onclick: () => pickHero(hero && hero.photo_id === p.id ? null : p.id) }, '대문 배너')));
       p.el = t;
       paint();
       return t;
@@ -187,6 +184,7 @@
 
   // 대문 배너: 첫 화면 맨 위 넓은 사진. 앨범 대표 사진과 따로 한 장을 골라 걸어 둡니다.
   const heroPanel = h('div', { class: 'panel' });
+  let heroAlbums = [];   // 지금 화면에 불러온 앨범들
   function setHero(next) {
     hero = next;
     document.querySelectorAll('.thumbs .t').forEach(t => t.classList.toggle('hero-pick', !!hero && t.dataset.id === hero.photo_id));
@@ -196,17 +194,45 @@
       hero ? h('p', {}, h('strong', {}, `${hero.dept_name} · ${hero.album_title}`)) : null,
       hero && !hero.showing ? h('p', { class: 'error' }, '이 사진은 지금 사이트에 보이지 않는 사진이라, 대문 배너에는 메인 앨범의 대표 사진이 대신 나옵니다.') : null,
       h('p', { class: 'meta' }, hero
-        ? '직접 고르신 사진입니다. 메인 앨범이 바뀌어도 그대로 있습니다. 다른 사진으로 바꾸시려면 그 사진 아래의 "대문 배너"를 누르세요.'
-        : '따로 고른 사진이 없어 메인 앨범의 대표 사진이 나옵니다. 아래 앨범에서 원하는 사진의 "대문 배너"를 누르면 그 사진이 계속 걸립니다. 옆으로 넓은 사진이 잘 어울립니다.'),
-      hero ? h('button', { class: 'btn secondary small', onclick: () => pickHero(null) }, '고른 사진 취소하기') : null,
+        ? '직접 고르신 사진입니다. 메인 앨범이 바뀌어도 그대로 있습니다.'
+        : '따로 고른 사진이 없어 메인 앨범의 대표 사진이 나옵니다. 사진 한 장을 고르면 그 사진이 계속 걸립니다.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: openHeroPicker }, hero ? '다른 사진으로 바꾸기' : '대문 배너 사진 고르기'),
+        hero ? h('button', { class: 'btn secondary small', onclick: () => pickHero(null) }, '고른 사진 취소하기') : null),
     ].filter(Boolean));
   }
   async function loadHero() {
     try { setHero((await api('/api/manage/hero')).hero); } catch { /* 다음에 다시 */ }
   }
   async function pickHero(photoId) {
-    try { setHero((await api('/api/manage/hero', { json: { photo_id: photoId } })).hero); }
-    catch (err) { alert(err.message); }
+    try { setHero((await api('/api/manage/hero', { json: { photo_id: photoId } })).hero); return true; }
+    catch (err) { alert(err.message); return false; }
+  }
+  // 고르기 창: 전체 공개 부서의 보이는 사진만 앨범별로 보여 주고, 누른 한 장을 대문 배너로 겁니다
+  function openHeroPicker() {
+    const groups = heroAlbums.filter(a => a.status !== 'rejected' && deptPublic(a.dept_id))
+      .map(a => [a, (a.photos || []).filter(p => !p.hidden && p.qc_status === 'done')])
+      .filter(([, list]) => list.length);
+    const close = () => dialog.close();
+    const choose = async id => { if (await pickHero(id)) { close(); heroPanel.scrollIntoView({ block: 'center' }); } };
+    const dialog = h('dialog', { class: 'picker', 'aria-label': '대문 배너 사진 고르기', onclose: () => {
+      dialog.remove();
+      document.body.style.overflow = '';
+    } },
+      h('div', { class: 'picker-head' },
+        h('strong', {}, '걸고 싶은 사진을 누르세요'),
+        h('button', { class: 'btn secondary small', type: 'button', onclick: close }, '닫기')),
+      h('p', { class: 'meta' }, '옆으로 넓은 사진이 잘 어울립니다. 누구나 보는 자리라 전체 공개 부서의 사진만 나옵니다.'),
+      groups.length ? groups.map(([a, list]) => [
+        h('h3', {}, `${deptName(a.dept_id)} · ${a.title}`),
+        h('div', { class: 'picker-grid' }, list.map((p, i) => h('button', {
+          type: 'button', class: hero && hero.photo_id === p.id ? 'on' : null,
+          'aria-label': `${a.title} ${i + 1}번째 사진`, onclick: () => choose(p.id),
+        }, h('img', { src: img('thumb', p.id), alt: '', loading: 'lazy' })))),
+      ]).flat() : h('p', {}, '고를 수 있는 사진이 아직 없습니다.'));
+    document.body.append(dialog);
+    document.body.style.overflow = 'hidden';
+    dialog.showModal();
   }
 
   function featuredBox() {
@@ -251,6 +277,7 @@
   async function showAlbums(status, empty) {
     featured = (await api('/api/manage/featured')).featured;
     const { albums } = await api(`/api/manage/albums?status=${status}`);
+    heroAlbums = albums;
     await loadHero();
     const top = status === 'visible' ? [heroPanel, featuredBox(), await musicBox()] : [];
     if (!albums.length) return body.replaceChildren(...top, h('div', { class: 'notice' }, empty));
