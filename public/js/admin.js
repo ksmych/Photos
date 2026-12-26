@@ -18,6 +18,7 @@
 
   const STATUS = { pending: '부서 사진첩', approved: '부서 사진첩', rejected: '내림' };
   let featured = null;
+  let hero = null;   // 따로 고른 대문 배너 사진
   const tabs = [
     ['visible', '앨범', () => showAlbums('visible', '아직 올라온 앨범이 없습니다.')],
     ['rejected', '내린 앨범', () => showAlbums('rejected', '내린 앨범이 없습니다.')],
@@ -58,6 +59,7 @@
 
   async function albumPanel(a) {
     const { photos } = await api(`/api/manage/albums/${a.id}`);
+    const canHero = a.status !== 'rejected' && deptPublic(a.dept_id);
     const FLAG = { blurry: '흔들림', dark: '어두움', bright: '너무 밝음', duplicate: '비슷한 사진', eyes_closed: '눈 감음', error: '검사 실패' };
     const shown = () => photos.filter(p => !p.hidden).length;
     const summary = h('div', { class: 'meta' });
@@ -65,13 +67,13 @@
       const waiting = photos.filter(p => p.qc_status === 'pending').length;
       summary.textContent = waiting
         ? `자동 선별 중… (${waiting}장 남음). 몇 분 뒤 새로 고쳐 주세요.`
-        : `사이트에 보일 사진 ${shown()}장 / 뺀 사진 ${photos.length - shown()}장. 사진을 누르면 넣고 뺄 수 있습니다. 사진을 끌어다 놓거나(휴대폰은 꾹 누른 뒤 끌기) ◀ ▶ 로 순서를 바꾸고, "★ 대표" 를 누른 사진이 첫 화면 큰 사진과 앨범 표지가 됩니다(순서는 그대로). 고르지 않으면 첫 사진이 대표입니다. 자동으로 빠진 사진은 7일 뒤 지워집니다.`;
+        : `사이트에 보일 사진 ${shown()}장 / 뺀 사진 ${photos.length - shown()}장. 사진을 누르면 넣고 뺄 수 있습니다. 사진을 끌어다 놓거나(휴대폰은 꾹 누른 뒤 끌기) ◀ ▶ 로 순서를 바꾸고, "★ 대표" 를 누른 사진이 앨범 표지가 됩니다(순서는 그대로). 고르지 않으면 첫 사진이 대표입니다.${canHero ? ' "대문 배너" 를 누른 사진은 첫 화면 맨 위 넓은 자리에 걸립니다.' : ''} 자동으로 빠진 사진은 7일 뒤 지워집니다.`;
     };
     let coverPick = a.cover_pick || null;
     const thumbs = h('div', { class: 'thumbs' }, photos.map(p => {
       const label = h('div', { class: 'qc' });
       const pic = h('img', { src: img('thumb', p.id), alt: '', loading: 'lazy', draggable: 'false' });
-      const t = h('div', { class: 't' }, pic, label,
+      const t = h('div', { class: 't', 'data-id': p.id }, pic, label,
         h('button', { class: 'del', title: '사진 지우기', onclick: async e => {
           e.stopPropagation();
           if (!confirm('이 사진을 완전히 지울까요? 원본도 함께 지워집니다.')) return;
@@ -79,10 +81,12 @@
           photos.splice(photos.indexOf(p), 1);
           t.remove();
           updateSummary();
+          if (hero && hero.photo_id === p.id) loadHero();
         } }, '✕'));
       const paint = () => {
         t.classList.toggle('off', !!p.hidden);
         t.classList.toggle('cover', p.id === coverPick);
+        t.classList.toggle('hero-pick', !!hero && p.id === hero.photo_id);
         const why = (p.qc_flags || []).map(f => FLAG[f] || f).join(', ');
         let left = '';
         if (p.hidden && p.hidden_by === 'qc' && p.qc_done_at) {
@@ -98,6 +102,7 @@
         p.hidden = hidden ? 1 : 0;
         paint();
         updateSummary();
+        if (hero && hero.photo_id === p.id) loadHero();
       });
       // 순서 바꾸기: ◀ 앞으로, ▶ 뒤로. "★ 대표" 는 순서를 건드리지 않고 대표 사진만 정합니다
       const mv = (label, title, to) => h('button', { class: 'mv', type: 'button', title, onclick: e => { e.stopPropagation(); move(p, to()); } }, label);
@@ -105,6 +110,9 @@
         mv('◀', '앞으로', () => photos.indexOf(p) - 1),
         h('button', { class: 'mv star', type: 'button', title: '대표 사진으로 (한 번 더 누르면 취소)', onclick: e => { e.stopPropagation(); pickCover(p); } }, '★ 대표'),
         mv('▶', '뒤로', () => photos.indexOf(p) + 1)));
+      if (canHero) t.append(h('div', { class: 'moves' },
+        h('button', { class: 'mv banner', type: 'button', title: '첫 화면 맨 위 대문 배너로 (한 번 더 누르면 취소)',
+          onclick: () => pickHero(hero && hero.photo_id === p.id ? null : p.id) }, '대문 배너')));
       p.el = t;
       paint();
       return t;
@@ -143,6 +151,7 @@
       if (confirmMsg && !confirm(confirmMsg)) return;
       await api(`/api/manage/albums/${a.id}${path}`, opts);
       panel.remove();
+      loadHero();
     };
     const panel = h('div', { class: 'panel' },
       h('h3', {}, a.title, ' ', h('span', { class: `badge ${a.status}` }, STATUS[a.status]),
@@ -175,6 +184,30 @@
   }
 
   function deptPublic(id) { return (depts.find(d => d.id === id) || {}).access === 'public'; }
+
+  // 대문 배너: 첫 화면 맨 위 넓은 사진. 앨범 대표 사진과 따로 한 장을 골라 걸어 둡니다.
+  const heroPanel = h('div', { class: 'panel' });
+  function setHero(next) {
+    hero = next;
+    document.querySelectorAll('.thumbs .t').forEach(t => t.classList.toggle('hero-pick', !!hero && t.dataset.id === hero.photo_id));
+    heroPanel.replaceChildren(...[
+      h('h3', {}, '대문 배너 사진'),
+      hero ? h('img', { class: 'hero-preview', src: img('web', hero.photo_id), alt: '지금 고른 대문 배너 사진' }) : null,
+      hero ? h('p', {}, h('strong', {}, `${hero.dept_name} · ${hero.album_title}`)) : null,
+      hero && !hero.showing ? h('p', { class: 'error' }, '이 사진은 지금 사이트에 보이지 않는 사진이라, 대문 배너에는 메인 앨범의 대표 사진이 대신 나옵니다.') : null,
+      h('p', { class: 'meta' }, hero
+        ? '직접 고르신 사진입니다. 메인 앨범이 바뀌어도 그대로 있습니다. 다른 사진으로 바꾸시려면 그 사진 아래의 "대문 배너"를 누르세요.'
+        : '따로 고른 사진이 없어 메인 앨범의 대표 사진이 나옵니다. 아래 앨범에서 원하는 사진의 "대문 배너"를 누르면 그 사진이 계속 걸립니다. 옆으로 넓은 사진이 잘 어울립니다.'),
+      hero ? h('button', { class: 'btn secondary small', onclick: () => pickHero(null) }, '고른 사진 취소하기') : null,
+    ].filter(Boolean));
+  }
+  async function loadHero() {
+    try { setHero((await api('/api/manage/hero')).hero); } catch { /* 다음에 다시 */ }
+  }
+  async function pickHero(photoId) {
+    try { setHero((await api('/api/manage/hero', { json: { photo_id: photoId } })).hero); }
+    catch (err) { alert(err.message); }
+  }
 
   function featuredBox() {
     if (!featured) return h('div', { class: 'panel' }, h('h3', {}, '메인 슬라이드쇼'), h('p', {}, '아직 걸린 앨범이 없습니다. 전체 공개 부서에 앨범이 올라오면 자동으로 걸립니다.'));
@@ -218,7 +251,8 @@
   async function showAlbums(status, empty) {
     featured = (await api('/api/manage/featured')).featured;
     const { albums } = await api(`/api/manage/albums?status=${status}`);
-    const top = status === 'visible' ? [featuredBox(), await musicBox()] : [];
+    await loadHero();
+    const top = status === 'visible' ? [heroPanel, featuredBox(), await musicBox()] : [];
     if (!albums.length) return body.replaceChildren(...top, h('div', { class: 'notice' }, empty));
     body.replaceChildren(...top, ...await Promise.all(albums.map(a => albumPanel(a))));
   }
