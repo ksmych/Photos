@@ -51,6 +51,10 @@ h2 { font-size: 1.2rem; margin: 1.8rem 0 0.8rem; }
   .site-header .inner { gap: 0.4rem; padding: 0 10px; }
   .home-btn, .church-btn { font-size: 0.82rem; padding: 0.3rem 0.6rem; }
 }
+/* 휴대폰을 가로로 볼 때 첫 화면: 머리말도 함께 올라가 사진이 화면을 넓게 씁니다 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .home-page .site-header { position: static; }
+}
 @media (min-width: 1000px) {
   #nav { display: flex; }
   .home-btn { display: none; }
@@ -87,6 +91,10 @@ main.home { max-width: 1400px; }
   box-shadow: 0 0 0 6px #2c2c2c, 0 0 0 8px #555, 0 0 0 11px #2c2c2c, 0 8px 28px rgba(0,0,0,0.35); margin: 11px 0; }
 .frame-inner { width: 100%; position: relative; aspect-ratio: 4 / 3; display: flex; align-items: stretch; overflow: hidden; cursor: zoom-in; }
 @media (min-width: 700px) { .frame-inner { aspect-ratio: 16 / 9; } }
+/* 휴대폰을 가로로 볼 때: 액자 테두리까지 한 화면에 들어오게 높이를 맞춥니다 (svh = 주소창이 보일 때의 화면 높이) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .frame-inner { aspect-ratio: auto; height: calc(100vh - 40px); height: calc(100svh - 40px); }
+}
 .frame-inner.empty { align-items: center; justify-content: center; color: #888; cursor: default; }
 .frame-inner .backdrop, .frame-inner .center { position: absolute; inset: 0; width: 100%; height: 100%; }
 .frame-inner .backdrop { object-fit: cover; filter: blur(14px) brightness(0.55); transform: scale(1.1); }
