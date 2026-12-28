@@ -1,4 +1,5 @@
 // 공통 도우미: 응답, 인증(Cloudflare Access), 부서 비밀번호
+import { siteOf } from './sites.js';
 
 const enc = new TextEncoder();
 
@@ -63,7 +64,8 @@ async function verifyAccessJwt(token, env, why) {
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlToBytes(s), enc.encode(`${h}.${p}`));
   if (!ok) { why.reason = '토큰 서명이 맞지 않음'; return null; }
   const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-  if (!aud.includes(env.ACCESS_AUD)) { why.reason = 'ACCESS_AUD 값이 로그인 앱의 AUD 와 다름'; return null; }
+  // 주소마다 로그인 앱이 따로면 ACCESS_AUD 에 쉼표로 함께 적습니다
+  if (!env.ACCESS_AUD.split(/[\s,]+/).filter(Boolean).some(x => aud.includes(x))) { why.reason = 'ACCESS_AUD 값이 로그인 앱의 AUD 와 다름'; return null; }
   if (payload.iss !== `https://${env.ACCESS_TEAM_DOMAIN}`) { why.reason = `팀 도메인이 다름: 토큰은 ${payload.iss}, 설정은 ${env.ACCESS_TEAM_DOMAIN}`; return null; }
   if (!payload.exp || payload.exp * 1000 < Date.now()) { why.reason = '로그인 기간이 지남: 다시 로그인 필요'; return null; }
   if (!payload.email) { why.reason = '토큰에 이메일이 없음'; return null; }
@@ -79,7 +81,8 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 export async function getUser(request, env) {
   let email = null;
   const host = new URL(request.url).hostname;
-  if (env.DEV_USER_EMAIL && LOCAL_HOSTS.has(host)) {
+  const site = siteOf(request.url);
+  if (env.DEV_USER_EMAIL && (LOCAL_HOSTS.has(host) || (site && host === `${site.dept}.localhost`))) {
     const dev = request.headers.get('x-dev-user');
     email = dev === 'none' ? null : (dev || env.DEV_USER_EMAIL);
   } else if (env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
@@ -102,12 +105,17 @@ export async function getUser(request, env) {
   if (admins.includes(email)) return { email, role: 'admin', name: '관리자' };
 
   const row = await env.DB.prepare('SELECT name, role FROM users WHERE email = ?').bind(email).first();
-  if (row) return { email, role: row.role, name: row.name };
-  return { email, role: null, name: null };
+  const user = row ? { email, role: row.role, name: row.name } : { email, role: null, name: null };
+  // 부서 담당이면 manages 에 맡은 부서 id 들
+  const { results } = await env.DB.prepare('SELECT dept_id, name FROM dept_managers WHERE email = ?').bind(email).all();
+  if (!results.length) return user;
+  return { ...user, name: user.name || results[0].name, manages: results.map(r => r.dept_id) };
 }
 
 export const isStaff = u => u && (u.role === 'admin' || u.role === 'uploader');
 export const isAdmin = u => u && u.role === 'admin';
+// 그 부서의 앨범을 관리할 수 있는 사람: 관리자, 또는 그 부서 담당
+export const managesDept = (u, deptId) => !!u && (u.role === 'admin' || (u.manages || []).includes(deptId));
 
 // 다른 부서에서 고른 사진(shares 표)이 함께 보이는 부서
 export const SHARE_DEPT = 'church-events';
@@ -139,7 +147,7 @@ export const deptCookieName = id => `dept_${id.replace(/[^a-z0-9-]/gi, '')}`;
 // dept 에는 id, access, pw_hash 가 있어야 합니다.
 export async function canViewDept(request, env, dept, user) {
   if (dept.access === 'public') return true;
-  if (isStaff(user)) return true;
+  if (isStaff(user) || managesDept(user, dept.id)) return true;
   if (dept.access === 'password') {
     if (!dept.pw_hash) return false;
     const c = getCookie(request, deptCookieName(dept.id));

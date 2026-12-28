@@ -1,6 +1,7 @@
 // 사진 파일 내보내기: /img/thumb/<id>, /img/web/<id>, /img/orig/<id>
-// 원본은 관리자만, 나머지는 승인된 앨범 + 부서 공개 여부에 따라. 교회행사에도 보이기로 고른 사진은 교회행사 공개 여부로도 봅니다.
-import { getUser, isStaff, isAdmin, canViewDept, SHARE_DEPT } from '../_lib/util.js';
+// 원본은 관리자와 그 부서 담당만, 나머지는 승인된 앨범 + 부서 공개 여부에 따라. 교회행사에도 보이기로 고른 사진은 교회행사 공개 여부로도 봅니다.
+import { getUser, isStaff, managesDept, canViewDept, SHARE_DEPT } from '../_lib/util.js';
+import { siteOf } from '../_lib/sites.js';
 
 export async function onRequestGet({ request, env, params }) {
   const [kind, id] = params.path || [];
@@ -11,14 +12,15 @@ export async function onRequestGet({ request, env, params }) {
             d.id AS dept_id, d.access, d.pw_hash
      FROM photos p JOIN albums a ON a.id = p.album_id JOIN depts d ON d.id = a.dept_id WHERE p.id = ?`
   ).bind(id).first();
-  if (!photo) return new Response('Not found', { status: 404 });
+  const site = siteOf(request.url);   // 부서 주소에서는 그 부서 사진만
+  if (!photo || (site && photo.dept_id !== site.dept)) return new Response('Not found', { status: 404 });
 
   const user = await getUser(request, env);
   let viaShare = false;   // 원래 부서는 못 보지만 교회행사에서 볼 수 있는 사진
   if (kind === 'orig') {
-    if (!isAdmin(user)) return new Response('관리자만 원본을 받을 수 있습니다', { status: 403 });
+    if (!managesDept(user, photo.dept_id)) return new Response('관리자만 원본을 받을 수 있습니다', { status: 403 });
   } else {
-    const staffCanSee = isAdmin(user) || (isStaff(user) && photo.created_by === user.email);
+    const staffCanSee = managesDept(user, photo.dept_id) || (isStaff(user) && photo.created_by === user.email);
     const shown = photo.status !== 'rejected' && !photo.hidden && photo.qc_status === 'done';
     if (!shown && !staffCanSee) return new Response('Not found', { status: 404 });
     if (!(await canViewDept(request, env, { id: photo.dept_id, access: photo.access, pw_hash: photo.pw_hash }, user))) {

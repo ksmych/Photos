@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noimageindex, noai, noimageai">
+  <title>%NAME%</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/site.css?v=20261228k">
+  <link rel="stylesheet" href="/%DEPT%/kids.css?v=20261228k">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="%COLOR%">
+  <link rel="icon" href="/%DEPT%/icon-192.png">
+  <link rel="apple-touch-icon" href="/%DEPT%/icon-192.png">
+</head>
+<body class="kids k-home" data-page="home" data-site="%DEPT%" data-church="%CHURCH%">
+<header class="k-head"><div class="inner">
+  <a class="k-logo" href="/"><img src="/%DEPT%/icon-192.png" alt="" width="40" height="40"><span>%NAME%</span></a>
+  <a class="k-church" href="%CHURCH%/">교회 사진첩</a>
+</div></header>
+<section class="k-hero">
+  <div class="sun" aria-hidden="true"></div>
+  <div class="k-title"><h1>%SHORT%</h1><p>%LINE%</p></div>
+  <div class="k-show" id="show" hidden></div>
+  <svg class="hills" viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 120 C 240 30 480 40 760 110 S 1240 170 1440 80 V220 H0Z" fill="#cfe6b4"/>
+    <path d="M0 170 C 300 90 620 120 900 160 S 1300 190 1440 140 V220 H0Z" fill="#a9d18e"/>
+  </svg>
+</section>
+<main>
+  <div id="gate"></div>
+  <section id="new-wrap" hidden><h2>새로 올라온 앨범</h2><div class="album-grid" id="new"></div></section>
+  <section id="all-wrap" hidden><h2>모든 앨범</h2><div id="all"></div></section>
+</main>
+<footer class="k-foot">%NAME%<br><a href="/upload">사진 올리기</a> · <a href="/admin">앨범 관리</a></footer>
+<script src="/js/common.js"></script>
+<script src="/%DEPT%/kids.js?v=20261228k"></script>
+</body>
+</html>

@@ -10,12 +10,14 @@ const THUMB_MAX = 480;  // 목록용 긴 변
     content.replaceChildren(h('div', { class: 'notice' }, '로그인이 필요합니다. 이 화면을 다시 열어 주세요.'));
     return;
   }
-  if (!me.role) {
+  if (!me.role && !me.manages) {
     content.replaceChildren(h('div', { class: 'notice' },
       `${me.email} 은(는) 아직 사진 올리기에 등록되지 않았습니다. 목사님께 등록을 부탁해 주세요.`));
     return;
   }
   const { depts } = await api('/api/manage/depts');
+  const one = depts.length === 1 ? depts[0] : null;   // 부서가 하나뿐이면(부서 담당, 부서 주소) 고르지 않습니다
+  const listName = me.manages && !me.role ? '우리 부서 앨범' : '내가 올린 앨범';
   // 카카오톡 등에서 "공유 → 사진첩" 으로 넘어온 사진
   let shared = [];
   const sharedFlag = param('shared');
@@ -28,6 +30,7 @@ const THUMB_MAX = 480;  // 목록용 긴 변
     const deptSel = h('select', { required: true },
       h('option', { value: '' }, '부서를 고르세요'),
       depts.map(d => h('option', { value: d.id }, d.name)));
+    if (one) deptSel.value = one.id;
     const title = h('input', { type: 'text', maxlength: 80, placeholder: '예: 추수감사주일 성례식', required: true, style: 'flex:1;min-width:0' });
     const date = h('input', { type: 'date', value: todayLocal(), required: true });
     // 앨범 이름 앞에 날짜가 자동으로 붙습니다: 20261115_추수감사주일 성례식
@@ -47,12 +50,12 @@ const THUMB_MAX = 480;  // 목록용 긴 변
     const msg = h('div', { class: 'error', role: 'alert' });
     const form = h('form', { class: 'form' },
       shared.length
-        ? h('p', { style: 'font-weight:700;color:var(--ok)' }, `공유한 사진 ${shared.length}장을 받았습니다. 새 앨범을 만들거나, 아래 "내가 올린 앨범"에서 고르세요.`)
+        ? h('p', { style: 'font-weight:700;color:var(--ok)' }, `공유한 사진 ${shared.length}장을 받았습니다. 새 앨범을 만들거나, 아래 "${listName}"에서 고르세요.`)
         : h('p', {}, `${me.name || me.email} 님, 새 앨범을 만들어 사진을 올립니다.`),
       warn ? h('p', { class: 'error' }, warn) : null,
-      h('label', {}, '① 부서', deptSel),
-      h('label', {}, '② 행사 날짜', date),
-      h('label', {}, '③ 행사 이름', h('div', { class: 'row', style: 'flex-wrap:nowrap' }, prefix, title), preview),
+      one ? null : h('label', {}, '① 부서', deptSel),
+      h('label', {}, `${one ? '①' : '②'} 행사 날짜`, date),
+      h('label', {}, `${one ? '②' : '③'} 행사 이름`, h('div', { class: 'row', style: 'flex-wrap:nowrap' }, prefix, title), preview),
       msg,
       h('button', { class: 'btn', type: 'submit' }, shared.length ? `이 앨범에 ${shared.length}장 올리기` : '다음: 사진 고르기'));
     form.addEventListener('submit', async e => {
@@ -64,7 +67,7 @@ const THUMB_MAX = 480;  // 목록용 긴 변
         useAlbum(album);
       } catch (err) { msg.textContent = err.message; }
     });
-    content.replaceChildren(form, h('h2', {}, '내가 올린 앨범'), await myAlbums());
+    content.replaceChildren(form, h('h2', {}, listName), await myAlbums());
     if (!shared.length) content.append(installHint());
   }
 
@@ -191,7 +194,7 @@ function installHint() {
     isIOS
       ? h('p', {}, '아이폰은 카카오톡 사진을 먼저 "사진 앱에 저장"한 뒤 이 화면에서 골라 올려 주세요.')
       : h('div', {},
-          h('p', {}, '이 화면을 휴대폰에 설치해 두면, 카카오톡에서 사진을 길게 눌러 공유 → "사진첩"을 골라 바로 올릴 수 있습니다.'),
+          h('p', {}, `이 화면을 휴대폰에 설치해 두면, 카카오톡에서 사진을 길게 눌러 공유 → "${document.body.dataset.app || '사진첩'}"을 골라 바로 올릴 수 있습니다.`),
           h('button', { class: 'btn secondary', style: 'margin-top:0.6rem', onclick: async () => {
             if (installEvent) { installEvent.prompt(); installEvent = null; }
             else alert('크롬이나 삼성 인터넷 메뉴(⋮ 또는 ≡)에서 "홈 화면에 추가" 또는 "앱 설치"를 눌러 주세요.');
