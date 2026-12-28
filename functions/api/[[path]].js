@@ -178,6 +178,10 @@ async function heroPick(env) {
   return row ? { ...row, showing: !!row.showing } : null;
 }
 
+// 공개 답에서는 올린 사람 이메일과 원본 파일 이름을 뺍니다 (파일 이름에 사람 이름이 있을 수 있음). 관리 화면은 /api/manage 로 받습니다.
+const publicAlbum = ({ created_by, ...a }) => a;
+const publicPhotos = list => list.map(({ orig_name, ...p }) => p);
+
 const publicDept = d => ({ id: d.id, name: d.name, access: d.access, locked: d.access !== 'public' });
 
 /* ───────────── 공개 API ───────────── */
@@ -196,7 +200,7 @@ async function publicApi(parts, method, request, env, user) {
     let featured = null;
     let recent = [];
     const cur = await currentFeatured(env);
-    if (cur) featured = { album: cur.album, photos: await albumPhotos(env, cur.album.id) };
+    if (cur) featured = { album: publicAlbum(cur.album), photos: publicPhotos(await albumPhotos(env, cur.album.id)) };
     if (open.length) {
       const marks = open.map(() => '?').join(',');
       const { results: rec } = await env.DB.prepare(
@@ -221,7 +225,7 @@ async function publicApi(parts, method, request, env, user) {
     const yt = await env.DB.prepare("SELECT value FROM settings WHERE key = 'youtube'").first();
     const hero = await heroPick(env);
     return json({
-      depts: depts.map(publicDept), featured, recent, tree, youtube: yt ? yt.value : null,
+      depts: depts.map(publicDept), featured, recent: recent.map(publicAlbum), tree, youtube: yt ? yt.value : null,
       hero: hero && hero.showing ? hero.photo_id : null,
     });
   }
@@ -281,7 +285,7 @@ async function publicApi(parts, method, request, env, user) {
       albums.push(...shared);
       albums.sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0));
     }
-    return json({ dept: publicDept(dept), unlocked: true, albums });
+    return json({ dept: publicDept(dept), unlocked: true, albums: albums.map(publicAlbum) });
   }
 
   // 허락받은 사람만 보는 부서: 로그인한 사람이 열람 요청
@@ -331,13 +335,13 @@ async function publicApi(parts, method, request, env, user) {
     if (!(await canViewDept(request, env, dept, user))) {
       return json({ locked: true, dept: publicDept(dept) }, 403);
     }
-    const photos = await albumPhotos(env, id);
+    const photos = publicPhotos(await albumPhotos(env, id));
     if (dept.id === SHARE_DEPT) {
       const guests = await guestPhotos(env, id);   // 이 앨범 사진 뒤에
       album.count += guests.length;
       photos.push(...guests);
     }
-    return json({ album, dept: publicDept(dept), photos });
+    return json({ album: publicAlbum(album), dept: publicDept(dept), photos });
   }
 
   return fail(404, '없는 주소입니다');
