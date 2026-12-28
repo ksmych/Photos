@@ -1,10 +1,10 @@
 // 주소(도메인)에 따라 보여 줄 사이트를 나눕니다.
 //   ksmych.org, www.ksmych.org  → 교회 대문 홈페이지 (public/site/ 폴더)
-//   kids.ksmych.org             → 유초등부만의 사진첩 (public/kids/ 폴더, 이름과 설정은 _lib/sites.js)
+//   kids. / youth. / 2030.ksmych.org → 유초등부 / 중고등부 / 청년부만의 사진첩 (public/dept-site/ 폴더, 이름과 설정은 _lib/sites.js)
 //   그 밖의 주소(photos.ksmych.org, photos-4kq.pages.dev) → 지금까지의 사진첩
 // 대문은 누구나 볼 수 있고 검색엔진에도 나오게 하되, AI 학습용 수집은 robots.txt 로 막습니다.
 
-import { SITES, siteOf, siteOrigin, sendsToSite } from './_lib/sites.js';
+import { siteOf, siteOrigin, sendsToSite } from './_lib/sites.js';
 import { sitePage } from './_lib/site-pages.js';
 
 const HOME_HOSTS = new Set(['ksmych.org', 'www.ksmych.org']);
@@ -14,7 +14,7 @@ const HOME_HOSTS = new Set(['ksmych.org', 'www.ksmych.org']);
 async function church(context, url) {
   const { env, request } = context;
   const path = url.pathname.replace(/\.html$/, '');
-  if (SITES[path.split('/')[1]]) return Response.redirect(`${url.origin}/`, 302);   // 부서 화면의 틀은 부서 주소에서만
+  if (path.split('/')[1] === 'dept-site') return Response.redirect(`${url.origin}/`, 302);   // 부서 화면의 틀은 부서 주소에서만
   const id = url.searchParams.get('id');
   if (!env.DEPT_SITES || !id || request.method !== 'GET') return context.next();
   const go = (dept, to) => new Response(null, { status: 302, headers: { location: siteOrigin(url, dept) + to, 'cache-control': 'no-store' } });

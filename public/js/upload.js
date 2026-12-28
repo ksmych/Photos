@@ -153,7 +153,7 @@ const THUMB_MAX = 480;  // 목록용 긴 변
     if (failed.length) errors.replaceChildren(h('p', {}, `올리지 못한 사진 ${failed.length}장:`), ...failed.map(f => h('div', {}, f)));
     content.querySelector('.form').append(
       h('div', { class: 'row' },
-        h('button', { class: 'btn', onclick: () => showPick({ ...album, count: base + done }) }, '사진 더 올리기'),
+        h('button', { class: 'btn', onclick: () => showPick({ ...album, count: (album.count || 0) + done, total: (album.total || 0) + done }) }, '사진 더 올리기'),
         h('button', { class: 'btn secondary', onclick: showStart }, '처음으로')));
   }
 })();
