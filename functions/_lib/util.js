@@ -109,6 +109,9 @@ export async function getUser(request, env) {
 export const isStaff = u => u && (u.role === 'admin' || u.role === 'uploader');
 export const isAdmin = u => u && u.role === 'admin';
 
+// 다른 부서에서 고른 사진(shares 표)이 함께 보이는 부서
+export const SHARE_DEPT = 'church-events';
+
 /* ── 부서 비밀번호 ── */
 
 export async function hashPassword(password, saltHex) {

@@ -4,7 +4,7 @@
   if (!id) { location.href = '/'; return; }
   let data;
   try {
-    data = await api(`/api/albums/${encodeURIComponent(id)}`);
+    data = await api(`/api/albums/${encodeURIComponent(id)}${param('shared') ? '?shared=1' : ''}`);
   } catch (e) {
     if (e.status === 403 && e.data && e.data.dept) {
       location.href = `/dept.html?id=${encodeURIComponent(e.data.dept.id)}`;

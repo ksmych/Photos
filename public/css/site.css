@@ -226,3 +226,22 @@ main.home { max-width: 1400px; }
 .thumbs .t img { -webkit-user-drag: none; -webkit-touch-callout: none; user-select: none; cursor: grab; }
 .thumbs .t.dragging { opacity: 0.7; transform: scale(1.04); outline: 3px dashed var(--primary); outline-offset: 2px; z-index: 2; }
 .thumbs .t.dragging img { cursor: grabbing; }
+
+/* 교회 사진첩에도 보이기 (관리 화면) */
+.share-box { margin: 0.8rem 0; padding: 0.8rem 1rem; border: 2px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.share-box[hidden] { display: none; }
+.share-box h4 { font-size: 1rem; margin-bottom: 0.3rem; }
+.share-box .row { margin-top: 0.6rem; }
+.panel[id^="album-"] { scroll-margin-top: 80px; }
+.ways { display: grid; gap: 0.6rem; }
+.ways .way { padding: 0.7rem 0.9rem; border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.ways .way:has(input:checked) { border-color: var(--ok); }
+.ways label { display: flex; gap: 0.7rem; align-items: flex-start; cursor: pointer; }
+.ways input { width: 22px; height: 22px; margin-top: 0.15rem; flex-shrink: 0; accent-color: var(--ok); }
+.ways select { font: inherit; width: 100%; min-height: 48px; margin-top: 0.6rem; padding: 0.4rem 0.6rem; border: 2px solid var(--line); border-radius: 10px; background: #fff; }
+.picker-foot .btn:disabled { background: #999; border-color: #999; cursor: default; }
+.thumbs .t.shared .qc { color: var(--ok); }
+.share-picker .picker-grid { margin-top: 0.8rem; }
+.share-picker .picker-grid button { position: relative; }
+.share-picker .picker-grid button.on::after { content: '✓'; position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; line-height: 32px; border-radius: 50%; background: var(--ok); color: #fff; font-weight: 700; text-align: center; }
+.picker-foot { position: sticky; bottom: -1.5rem; margin: 1rem -1rem -1.5rem; padding: 0.8rem 1rem; background: var(--card); border-top: 2px solid var(--line); text-align: center; }
