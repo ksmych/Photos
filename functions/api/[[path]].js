@@ -1,8 +1,9 @@
 // 사진첩 API. 공개(/api/...)와 관리(/api/manage/...)로 나뉩니다.
 import {
   json, fail, getUser, isStaff, isAdmin, hashPassword, deptToken, deptCookieName,
-  canViewDept, timingSafeEqualHex, authIssue, SHARE_DEPT,
+  canViewDept, managesDept, timingSafeEqualHex, authIssue, SHARE_DEPT,
 } from '../_lib/util.js';
+import { siteOf, siteOrigin, churchOrigin, sendsToSite, DEPT_MAILS } from '../_lib/sites.js';
 
 const MAX_ORIGINAL = 60 * 1024 * 1024;   // 원본 한 장 최대 60MB
 const MAX_WEB = 8 * 1024 * 1024;
@@ -29,14 +30,34 @@ export async function onRequest(context) {
   const method = request.method;
   try {
     const user = await getUser(request, env);
-    if (parts[0] === 'manage') return await manage(parts.slice(1), method, request, env, user);
+    const site = siteOf(request.url);
+    if (site && !(await siteAllows(parts, method, request, env, user, site))) return fail(404, `${site.short} 사진첩에 없는 주소입니다`);
+    if (parts[0] === 'manage') return await manage(parts.slice(1), method, request, env, user, site);
     if (parts[0] === 'qc') return await qcApi(parts.slice(1), method, request, env);
     if (parts[0] === 'backup') return await backupApi(parts.slice(1), method, request, env);
-    return await publicApi(parts, method, request, env, user);
+    return await publicApi(parts, method, request, env, user, site);
   } catch (err) {
     console.error(err);
     return fail(500, '서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
   }
+}
+
+// 부서 주소(kids.ksmych.org 등)에서 열리는 것은 여기 적은 것뿐입니다. 앨범과 사진은 그 부서 것만.
+async function siteAllows(parts, method, request, env, user, site) {
+  const album = async id => (await env.DB.prepare('SELECT dept_id FROM albums WHERE id = ?').bind(id).first())?.dept_id === site.dept;
+  const photo = async id => (await env.DB.prepare('SELECT a.dept_id FROM photos p JOIN albums a ON a.id = p.album_id WHERE p.id = ?').bind(id).first())?.dept_id === site.dept;
+  const [res, id, action] = parts;
+  if (res === 'me' || res === 'home') return method === 'GET' && !id;
+  if (res === 'depts') return id === site.dept;
+  if (res === 'albums') return !!id && !new URL(request.url).searchParams.has('shared') && album(id);
+  if (res !== 'manage') return false;
+  if (!user) return true;   // manage 가 "로그인이 필요합니다" 로 답함
+  const [, what, mid, act] = parts;
+  if (method === 'DELETE') return false;   // 완전히 지우기는 교회 관리 화면에서만
+  if (what === 'depts' || what === 'share-targets') return !mid && method === 'GET';
+  if (what === 'albums') return !mid || (act !== 'feature' && album(mid));
+  if (what === 'photos') return !!mid && act === 'visibility' && photo(mid);
+  return false;
 }
 
 /* ───────────── 공통 조회 ───────────── */
@@ -193,12 +214,31 @@ const publicDept = d => ({ id: d.id, name: d.name, access: d.access, locked: d.a
 
 /* ───────────── 공개 API ───────────── */
 
-async function publicApi(parts, method, request, env, user) {
+// 부서 주소의 첫 화면: 가장 최근 앨범(슬라이드쇼)과 그 부서의 모든 앨범. 볼 수 없는 사람에게는 앨범을 하나도 알리지 않습니다.
+async function siteHome(request, env, user, site) {
+  const dept = await getDept(env, site.dept);
+  const out = { dept: publicDept(dept), church: churchOrigin(request.url) };
+  if (!(await canViewDept(request, env, dept, user))) return json({ ...out, unlocked: false, featured: null, albums: [] });
+  const { results } = await env.DB.prepare(
+    `SELECT ${ALBUM_COLS} FROM albums a WHERE a.dept_id = ? AND ${VISIBLE}
+     ORDER BY COALESCE(a.event_date, substr(a.created_at, 1, 10)) DESC, a.created_at DESC`
+  ).bind(site.dept).all();
+  const albums = results.filter(a => a.count > 0).map(publicAlbum);
+  const featured = albums.length ? { album: albums[0], photos: publicPhotos(await albumPhotos(env, albums[0].id)) } : null;
+  return json({ ...out, unlocked: true, featured, albums });
+}
+
+async function publicApi(parts, method, request, env, user, site) {
   const [res, id, action] = parts;
 
   if (res === 'me' && method === 'GET') {
-    return json({ user, auth_issue: user ? null : (authIssue.get(request) || null) });
+    const more = {};
+    if (site) more.site = { dept: site.dept, church: churchOrigin(request.url) };
+    else if (user?.manages) more.manage_urls = user.manages.filter(d => sendsToSite(env, d)).map(d => `${siteOrigin(request.url, d)}/admin`);
+    return json({ user, auth_issue: user ? null : (authIssue.get(request) || null), ...more });
   }
+
+  if (res === 'home' && method === 'GET' && site) return siteHome(request, env, user, site);
 
   // 첫 화면: 부서 목록 + 메인에 건 최근 앨범(슬라이드쇼) + 새로 올라온 앨범들 (공개 부서만)
   if (res === 'home' && method === 'GET') {
@@ -238,7 +278,7 @@ async function publicApi(parts, method, request, env, user) {
   }
 
   // 교회 대문 맨 아래 필름 띠: 그동안 메인에 걸렸던 앨범을 최근 것부터 (공개 부서만, 대표 사진 1장씩)
-  // 걸린 기록이 적으면 최근 공개 앨범으로 채웁니다.
+  // 걸린 기록이 적으면 최근 공개 앨범으로 채웁니다. 아이들 부서 앨범은 관리자가 직접 메인에 건 적이 있을 때만.
   if (res === 'filmstrip' && method === 'GET') {
     const N = 8;
     const depts = await listDepts(env);
@@ -253,15 +293,20 @@ async function publicApi(parts, method, request, env, user) {
       albums.push({ id: a.id, title: a.title, event_date: a.event_date, cover: a.cover });
     };
     const { results: hist } = await env.DB.prepare(
-      'SELECT album_id, MAX(id) AS last FROM featured GROUP BY album_id ORDER BY last DESC LIMIT 30'
+      "SELECT album_id, MAX(id) AS last, MAX(chosen_by != 'auto') AS by_hand FROM featured GROUP BY album_id ORDER BY last DESC LIMIT 30"
     ).all();
-    for (const h of hist) { if (albums.length >= N) break; push(await getAlbum(env, h.album_id)); }
-    if (albums.length < N && open.length) {
-      const marks = open.map(() => '?').join(',');
+    for (const h of hist) {
+      if (albums.length >= N) break;
+      const a = await getAlbum(env, h.album_id);
+      if (a && (h.by_hand || !NO_AUTO_FEATURE.includes(a.dept_id))) push(a);
+    }
+    const auto = open.filter(id => !NO_AUTO_FEATURE.includes(id));
+    if (albums.length < N && auto.length) {
+      const marks = auto.map(() => '?').join(',');
       const { results: rec } = await env.DB.prepare(
         `SELECT ${ALBUM_COLS} FROM albums a WHERE ${VISIBLE} AND a.dept_id IN (${marks})
          ORDER BY COALESCE(a.event_date, substr(a.created_at, 1, 10)) DESC, a.created_at DESC LIMIT 20`
-      ).bind(...open).all();
+      ).bind(...auto).all();
       rec.forEach(push);
     }
     return json({ albums });
@@ -337,7 +382,7 @@ async function publicApi(parts, method, request, env, user) {
     const album = await getAlbum(env, id);
     if (!album) return fail(404, '없는 앨범입니다');
     const dept = await getDept(env, album.dept_id);
-    const staff = isStaff(user);
+    const staff = isStaff(user) || managesDept(user, album.dept_id);
     if (album.status === 'rejected' && !staff) return fail(404, '없는 앨범입니다');
     if (!(await canViewDept(request, env, dept, user))) {
       return json({ locked: true, dept: publicDept(dept) }, 403);
@@ -356,14 +401,24 @@ async function publicApi(parts, method, request, env, user) {
 
 /* ───────────── 관리 API (로그인 필요) ───────────── */
 
-async function manage(parts, method, request, env, user) {
+async function manage(parts, method, request, env, user, site) {
   if (!user) return fail(401, '로그인이 필요합니다');
-  if (!isStaff(user)) return fail(403, '사진 올리기 권한이 없습니다. 관리자에게 등록을 요청해 주세요.');
+  const staff = isStaff(user);   // 관리자와 올리는 사람. 부서 담당은 맡은 부서 앨범만
+  if (!staff && !user.manages) return fail(403, '사진 올리기 권한이 없습니다. 관리자에게 등록을 요청해 주세요.');
   const [res, id, action] = parts;
 
   if (res === 'depts' && !id && method === 'GET') {
     const depts = await listDepts(env);
-    return json({ depts: depts.map(publicDept) });
+    return json({ depts: depts.filter(d => (staff || managesDept(user, d.id)) && (!site || d.id === site.dept)).map(publicDept) });
+  }
+
+  // "교회행사 앨범 안에 넣기"에서 고를 앨범 (부서 담당은 교회행사 앨범 목록을 따로 볼 수 없으므로 이름과 날짜만)
+  if (res === 'share-targets' && !id && method === 'GET') {
+    if (!isAdmin(user) && !user.manages) return fail(403, '권한이 없습니다');
+    const { results } = await env.DB.prepare(
+      `SELECT a.id, a.title, a.event_date, a.created_at FROM albums a WHERE a.dept_id = ? AND ${VISIBLE} ORDER BY a.created_at DESC LIMIT 200`
+    ).bind(SHARE_DEPT).all();
+    return json({ dept: publicDept(await getDept(env, SHARE_DEPT)), albums: results });
   }
 
   // 앨범 만들기 (올리는 사람)
@@ -375,6 +430,7 @@ async function manage(parts, method, request, env, user) {
     const title = datedTitle(String(body.title || '').slice(0, 80), eventDate);
     if (!title) return fail(400, '행사 이름을 적어 주세요');
     if (!(await getDept(env, deptId))) return fail(400, '부서를 골라 주세요');
+    if ((!staff && !managesDept(user, deptId)) || (site && deptId !== site.dept)) return fail(403, '이 부서에는 앨범을 만들 수 없습니다');
     const albumId = crypto.randomUUID();
     await env.DB.prepare(
       'INSERT INTO albums (id, dept_id, title, event_date, created_by) VALUES (?, ?, ?, ?, ?)'
@@ -382,13 +438,19 @@ async function manage(parts, method, request, env, user) {
     return json({ album: await getAlbum(env, albumId) }, 201);
   }
 
-  // 내가 올린 앨범 (관리자는 전체)
+  // 내가 올린 앨범 (관리자는 전체, 부서 담당은 맡은 부서 전체도)
   if (res === 'albums' && !id && method === 'GET') {
     const url = new URL(request.url);
     const status = url.searchParams.get('status');
     const where = [];
     const binds = [];
-    if (!isAdmin(user)) { where.push('a.created_by = ?'); binds.push(user.email); }
+    if (!isAdmin(user)) {
+      const mine = staff ? ['a.created_by = ?'] : [];
+      if (staff) binds.push(user.email);
+      for (const d of user.manages || []) { mine.push('a.dept_id = ?'); binds.push(d); }
+      where.push(`(${mine.join(' OR ')})`);
+    }
+    if (site) { where.push('a.dept_id = ?'); binds.push(site.dept); }
     if (status === 'visible') where.push(VISIBLE);
     else if (status) { where.push('a.status = ?'); binds.push(status); }
     const { results } = await env.DB.prepare(
@@ -401,11 +463,12 @@ async function manage(parts, method, request, env, user) {
   if (res === 'albums' && id) {
     const album = await getAlbum(env, id);
     if (!album) return fail(404, '없는 앨범입니다');
-    const mine = album.created_by === user.email;
-    const canEdit = isAdmin(user) || (mine && album.status === 'pending');
+    const mine = staff && album.created_by === user.email;
+    const manager = managesDept(user, album.dept_id);   // 관리자 또는 이 부서 담당
+    const canEdit = manager || (mine && album.status === 'pending');
 
     if (!action && method === 'GET') {
-      if (!isAdmin(user) && !mine) return fail(403, '권한이 없습니다');
+      if (!manager && !mine) return fail(403, '권한이 없습니다');
       const { results } = await env.DB.prepare(
         'SELECT s.photo_id, s.target_album FROM shares s JOIN photos p ON p.id = s.photo_id WHERE p.album_id = ?').bind(id).all();
       const { results: guests } = await env.DB.prepare(
@@ -418,7 +481,7 @@ async function manage(parts, method, request, env, user) {
 
     // 올리기를 마쳤을 때: 자동 선별(GitHub Actions)을 깨웁니다
     if (action === 'done' && method === 'POST') {
-      if (!isAdmin(user) && !mine) return fail(403, '권한이 없습니다');
+      if (!manager && !mine) return fail(403, '권한이 없습니다');
       const triggered = await triggerQc(env);
       return json({ ok: true, triggered });
     }
@@ -465,7 +528,10 @@ async function manage(parts, method, request, env, user) {
       return json({ photo: { id: photoId } }, 201);
     }
 
-    if (!isAdmin(user)) {
+    // 부서 담당이 할 수 있는 것: 순서, 대표 사진, 교회행사에도 보이기, 내리기·다시 올리기, 이름·날짜.
+    // 메인에 걸기, 부서 옮기기, 완전히 지우기는 관리자만.
+    const byManager = manager && (['order', 'cover', 'share', 'restore', 'reject'].includes(action) || (!action && method === 'PATCH'));
+    if (!isAdmin(user) && !byManager) {
       // 올린 사람은 승인 전 자기 앨범을 지울 수 있음
       if (!action && method === 'DELETE' && mine && album.status === 'pending') {
         await deleteAlbum(env, id);
@@ -474,7 +540,7 @@ async function manage(parts, method, request, env, user) {
       return fail(403, '관리자만 할 수 있습니다');
     }
 
-    // 아래는 관리자 전용
+    // 아래는 관리자 전용 (byManager 에 적은 것은 부서 담당도)
     // 사진 순서 바꾸기: ids 를 원하는 순서로 보냅니다.
     // 지금 쓰고 있는 sort 값(대부분 찍은 시각)을 그대로 나눠 주기 때문에, 나중에 올리는 사진도 찍은 시각대로 끼어듭니다.
     if (action === 'order' && method === 'POST') {
@@ -560,6 +626,7 @@ async function manage(parts, method, request, env, user) {
       const deptId = body.dept_id || album.dept_id;
       if (!title) return fail(400, '행사 이름을 적어 주세요');
       if (!(await getDept(env, deptId))) return fail(400, '없는 부서입니다');
+      if (deptId !== album.dept_id && (!isAdmin(user) || site)) return fail(403, '부서 옮기기는 교회 관리 화면에서 관리자만 할 수 있습니다');
       if (deptId !== album.dept_id) await unshareAlbum(env, id).run();
       await env.DB.prepare('UPDATE albums SET title = ?, event_date = ?, dept_id = ? WHERE id = ?')
         .bind(title, eventDate, deptId, id).run();
@@ -571,6 +638,8 @@ async function manage(parts, method, request, env, user) {
       return json({ ok: true });
     }
   }
+
+  if (!staff && res !== 'photos') return fail(403, '관리자만 할 수 있습니다');
 
   // 저장 공간 사용량 (관리자 화면 위쪽에 표시)
   if (res === 'usage' && method === 'GET') {
@@ -633,9 +702,10 @@ async function manage(parts, method, request, env, user) {
     return json({ youtube: m[1] });
   }
 
-  // 사진 보이기/빼기 (관리자): 자동 선별 결과를 직접 바꿈
+  // 사진 보이기/빼기 (관리자와 그 부서 담당): 자동 선별 결과를 직접 바꿈. hidden_by 의 'admin' 은 사람이 직접 바꿨다는 뜻
   if (res === 'photos' && id && action === 'visibility' && method === 'POST') {
-    if (!isAdmin(user)) return fail(403, '관리자만 할 수 있습니다');
+    const at = isAdmin(user) ? null : await env.DB.prepare('SELECT a.dept_id FROM photos p JOIN albums a ON a.id = p.album_id WHERE p.id = ?').bind(id).first();
+    if (!isAdmin(user) && !managesDept(user, at?.dept_id)) return fail(403, '관리자만 할 수 있습니다');
     const body = await request.json().catch(() => ({}));
     await env.DB.prepare("UPDATE photos SET hidden = ?, hidden_by = 'admin' WHERE id = ?")
       .bind(body.hidden ? 1 : 0, id).run();
@@ -648,7 +718,7 @@ async function manage(parts, method, request, env, user) {
       'SELECT p.*, a.created_by, a.status FROM photos p JOIN albums a ON a.id = p.album_id WHERE p.id = ?'
     ).bind(id).first();
     if (!photo) return fail(404, '없는 사진입니다');
-    const allowed = isAdmin(user) || (photo.created_by === user.email && photo.status === 'pending');
+    const allowed = isAdmin(user) || (staff && photo.created_by === user.email && photo.status === 'pending');
     if (!allowed) return fail(403, '권한이 없습니다');
     await deletePhotoObjects(env, photo);
     await env.DB.prepare('DELETE FROM photos WHERE id = ?').bind(id).run();
@@ -675,8 +745,33 @@ async function manage(parts, method, request, env, user) {
   }
   if (res === 'users' && id && method === 'DELETE') {
     if (id.toLowerCase() === user.email) return fail(400, '자기 자신의 권한은 없앨 수 없습니다');
-    await env.DB.prepare('DELETE FROM users WHERE email = ?').bind(id.toLowerCase()).run();
+    await env.DB.batch(['users', 'dept_managers'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE email = ?`).bind(id.toLowerCase())));
     return json({ ok: true });
+  }
+
+  // 부서 담당 정하기 / 없애기
+  if (res === 'managers' && !id && method === 'GET') {
+    const { results } = await env.DB.prepare(
+      'SELECT m.dept_id, d.name AS dept_name, m.email, m.name FROM dept_managers m JOIN depts d ON d.id = m.dept_id ORDER BY d.sort, m.created_at').all();
+    return json({ managers: results, mails: DEPT_MAILS });
+  }
+  if (res === 'managers' && (!id || id === 'remove') && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const email = String(body.email || '').trim().toLowerCase();
+    const deptId = String(body.dept_id || '');
+    if (id === 'remove') {
+      await env.DB.prepare('DELETE FROM dept_managers WHERE dept_id = ? AND email = ?').bind(deptId, email).run();
+      return json({ ok: true });
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(400, '이메일 주소가 맞지 않습니다');
+    if (!(await getDept(env, deptId))) return fail(400, '부서를 골라 주세요');
+    const owner = Object.keys(DEPT_MAILS).find(d => DEPT_MAILS[d] === email);
+    if (owner && owner !== deptId) return fail(400, `${email} 은 ${(await getDept(env, owner)).name} 메일입니다. 부서를 다시 골라 주세요`);
+    if (!DEPT_MAILS[deptId]) return fail(400, '부서 담당은 청년부, 중고등부, 유초등부에만 둡니다');
+    await env.DB.prepare(
+      'INSERT INTO dept_managers (dept_id, email, name, added_by) VALUES (?, ?, ?, ?) ON CONFLICT(dept_id, email) DO UPDATE SET name = excluded.name'
+    ).bind(deptId, email, String(body.name || '').trim().slice(0, 40), user.email).run();
+    return json({ ok: true }, 201);
   }
 
   // 부서 공개 방식: public / password(비밀번호 함께) / members

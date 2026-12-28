@@ -1,26 +1,39 @@
 // 관리 화면 (목사님 전용): 앨범(메인에 걸기/내리기), 열람 요청, 부서 공개 설정, 올리는 사람·관리자, 원본 백업
+// 부서 담당도 같은 화면을 씁니다(교회 주소와 부서 주소 모두). BY_DEPT 일 때는 맡은 부서 앨범과 담당이 할 수 있는 것만 보입니다.
 (async function () {
+  const SITE = document.body.dataset.site || null;   // 부서 주소이면 부서 id
   const content = $('#content');
-  let me, issue = null;
-  try { const r = await api('/api/me'); me = r.user; issue = r.auth_issue; } catch { me = null; }
-  if (!me || me.role !== 'admin') {
-    const why = me
+  let me, issue = null, manageUrls = [];
+  try { const r = await api('/api/me'); me = r.user; issue = r.auth_issue; manageUrls = r.manage_urls || []; } catch { me = null; }
+  const manages = (me && me.manages) || [];
+  const mine = SITE ? manages.includes(SITE) : manages.length > 0;
+  const BY_DEPT = !!SITE || (!!me && me.role !== 'admin');   // 부서 앨범만 다루는 화면
+  if (!me || (me.role !== 'admin' && !mine)) {
+    const why = me && SITE
+      ? `${me.email} 은 이 앨범을 관리하는 담당으로 등록되어 있지 않습니다. 목사님께 등록을 부탁해 주세요.`
+      : me
       ? `${me.email} 으로 로그인되어 있지만 관리자 명단에 없습니다. 관리자 명단에 추가하려면 사진첩 메인 관리자(목사님)에게 카톡이나 이메일(minsungseo@gmail.com)로 이메일 주소를 알려주세요.`
       : `로그인이 확인되지 않았습니다.${issue ? ` 이유: ${issue}` : ''}`;
     content.replaceChildren(h('div', { class: 'notice' },
-      h('p', {}, '관리자만 볼 수 있는 화면입니다.'),
+      h('p', {}, SITE ? '담당 선생님만 볼 수 있는 화면입니다.' : '관리자만 볼 수 있는 화면입니다.'),
       h('p', { class: 'error' }, why),
       h('a', { class: 'btn', href: '/login?next=' + encodeURIComponent('/admin') }, '이메일로 로그인하기')));
     return;
   }
   const { depts } = await api('/api/manage/depts');
   const SHARE_DEPT = 'church-events';   // 고른 사진이 함께 보이는 부서 (functions/_lib/util.js 와 같은 값)
+  const churchUrl = document.body.dataset.church || '';   // 부서 주소에서 교회 사진첩을 열 때 앞에 붙임
+  const targetsHere = BY_DEPT ? await api('/api/manage/share-targets') : null;   // 부서 주소: 넣을 수 있는 교회행사 앨범
+  if (BY_DEPT && !depts.some(d => d.id === SHARE_DEPT)) depts.push(targetsHere.dept);
   const deptName = id => (depts.find(d => d.id === id) || {}).name || id;
 
   const STATUS = { pending: '부서 사진첩', approved: '부서 사진첩', rejected: '내림' };
   let featured = null;
   let hero = null;   // 따로 고른 대문 배너 사진
-  const tabs = [
+  const tabs = BY_DEPT ? [
+    ['visible', '앨범', () => showAlbums('visible', '아직 올라온 앨범이 없습니다.')],
+    ['rejected', '내린 앨범', () => showAlbums('rejected', '내린 앨범이 없습니다.')],
+  ] : [
     ['visible', '앨범', () => showAlbums('visible', '아직 올라온 앨범이 없습니다.')],
     ['rejected', '내린 앨범', () => showAlbums('rejected', '내린 앨범이 없습니다.')],
     ['viewers', '열람 요청', showViewers],
@@ -32,7 +45,7 @@
   const body = h('div');
   const usageBox = h('div');
   content.replaceChildren(usageBox, tabBar, body);
-  showUsage();
+  if (!BY_DEPT) showUsage();
 
   // 저장 공간: 무료 10GB 중 얼마나 썼는지, 8GB 넘으면 빨간 경고
   async function showUsage() {
@@ -77,7 +90,7 @@
       const label = h('div', { class: 'qc' });
       const pic = h('img', { src: img('thumb', p.id), alt: '', loading: 'lazy', draggable: 'false' });
       const t = h('div', { class: 't', 'data-id': p.id }, pic, label,
-        h('button', { class: 'del', title: '사진 지우기', onclick: async e => {
+        BY_DEPT ? null : h('button', { class: 'del', title: '사진 지우기', onclick: async e => {
           e.stopPropagation();
           if (!confirm('이 사진을 완전히 지울까요? 원본도 함께 지워집니다.')) return;
           await api(`/api/manage/photos/${p.id}`, { method: 'DELETE' });
@@ -130,7 +143,7 @@
       shareBox.hidden = a.status === 'rejected' || a.dept_id === SHARE_DEPT;
       if (shareBox.hidden) return shareBox.replaceChildren();
       const dept = deptName(a.dept_id), open = deptPublic(a.dept_id);   // 전체 공개 부서면 이미 누구나 보는 사진
-      const into = a.share_target && (albumsNow.find(x => x.id === a.share_target) || { title: '다른 앨범' });
+      const into = a.share_target && ((BY_DEPT ? targetsHere.albums : albumsNow).find(x => x.id === a.share_target) || { title: '다른 앨범' });
       shareBox.replaceChildren(...[
         h('h4', {}, `교회 사진첩(${church})에도 보이기 `, h('span', { class: `badge ${n ? 'pending' : ''}` }, n ? `켜짐 · ${n}장` : '꺼짐')),
         n ? h('p', {}, into ? ['교회행사 앨범 ', h('strong', {}, into.title), ' 안에 넣어 보이는 중'] : `${church}에 따로 앨범으로 보이는 중`) : null,
@@ -142,7 +155,7 @@
           : `지금은 ${dept}에서 허락받은 분만 봅니다. 사진을 골라 켜면, 고른 사진만 로그인하지 않은 사람도 누구나 볼 수 있게 됩니다.`),
         h('div', { class: 'row' },
           h('button', { class: 'btn small', onclick: () => openSharePicker(a, photos, saveShare) }, n ? '사진·방법 바꾸기' : '보일 사진 고르기'),
-          n ? h('a', { class: 'btn secondary small', href: `/album.html?id=${into ? a.share_target : `${a.id}&shared=1`}`, target: '_blank' }, `${church}에서 보기`) : null,
+          n ? h('a', { class: 'btn secondary small', href: `${churchUrl}/album.html?id=${into ? a.share_target : `${a.id}&shared=1`}`, target: '_blank' }, `${church}에서 보기`) : null,
           n ? h('button', { class: 'btn danger small', onclick: () => saveShare([], null) }, '모두 끄기') : null),
       ].filter(Boolean));
       repaintGuests();
@@ -205,7 +218,7 @@
       await api(`/api/manage/albums/${a.id}${path}`, opts);
       if (g || a.share_target) return select('visible');
       panel.remove();
-      loadHero();
+      if (!BY_DEPT) loadHero();
     };
     const panel = h('div', { class: 'panel', id: `album-${a.id}` },
       h('h3', {}, a.title, ' ', h('span', { class: `badge ${a.status}` }, STATUS[a.status]),
@@ -217,7 +230,7 @@
       guestBox,
       h('div', { class: 'row' },
         h('button', { class: 'btn secondary small', onclick: () => lightbox.open(photos.filter(p => !p.hidden), 0) }, '크게 보기'),
-        a.status !== 'rejected' && !(featured && featured.album.id === a.id) && deptPublic(a.dept_id)
+        !BY_DEPT && a.status !== 'rejected' && !(featured && featured.album.id === a.id) && deptPublic(a.dept_id)
           ? h('button', { class: 'btn ok', onclick: async () => {
               try { await api(`/api/manage/albums/${a.id}/feature`, { method: 'POST' }); select('visible'); }
               catch (err) { alert(err.message); }
@@ -235,7 +248,7 @@
         h('button', { class: 'btn secondary small', onclick: e => downloadZip(e.target, `${deptName(a.dept_id)}_${a.title}`,
           photos.map(p => ({ url: img('orig', p.id), path: p.orig_name || `${p.id}.jpg` }))) }, '원본 모두 받기'),
         a.status !== 'rejected' ? h('button', { class: 'btn danger small', onclick: () => act('/reject', { method: 'POST' }, '사이트에서 내릴까요? 사진은 지워지지 않고 "내린 앨범"에 남습니다.') }, '사이트에서 내리기') : null,
-        h('button', { class: 'btn danger small', onclick: () => act('', { method: 'DELETE' }, '앨범과 원본 사진을 모두 지울까요? 되돌릴 수 없습니다.') }, '완전히 지우기')));
+        BY_DEPT ? null : h('button', { class: 'btn danger small', onclick: () => act('', { method: 'DELETE' }, '앨범과 원본 사진을 모두 지울까요? 되돌릴 수 없습니다.') }, '완전히 지우기')));
     return panel;
   }
 
@@ -314,7 +327,7 @@
     // 방법: 'own' 따로 앨범으로 / 'into' 교회행사 앨범 안에. 처음에는 아무것도 골라 두지 않습니다
     let way = picked.size ? (a.share_target ? 'into' : 'own') : '';
     const day = x => x.event_date || x.created_at.slice(0, 10);
-    const targets = albumsNow.filter(x => x.dept_id === SHARE_DEPT && x.status !== 'rejected').sort((x, y) => (day(x) < day(y) ? 1 : -1));
+    const targets = (BY_DEPT ? [...targetsHere.albums] : albumsNow.filter(x => x.dept_id === SHARE_DEPT && x.status !== 'rejected')).sort((x, y) => (day(x) < day(y) ? 1 : -1));
     const same = targets.filter(x => day(x) === day(a));
     const into = h('select', { 'aria-label': `넣을 ${church} 앨범`, onchange: () => { way = 'into'; paint(); } },
       h('option', { value: '' }, '앨범을 고르세요'),
@@ -409,11 +422,14 @@
   }
 
   async function showAlbums(status, empty) {
-    featured = (await api('/api/manage/featured')).featured;
-    const { albums } = await api(`/api/manage/albums?status=${status}`);
+    if (!BY_DEPT) featured = (await api('/api/manage/featured')).featured;
+    let { albums } = await api(`/api/manage/albums?status=${status}`);
+    if (BY_DEPT && !SITE) albums = albums.filter(a => manages.includes(a.dept_id));   // 다른 부서에 올린 자기 앨범은 여기서 못 고칩니다
     albumsNow = albums;
-    await loadHero();
-    const top = status === 'visible' ? [heroPanel, featuredBox(), await musicBox()] : [];
+    if (!BY_DEPT) await loadHero();
+    const top = BY_DEPT ? [h('div', { class: 'row', style: 'margin-bottom:1rem' }, h('a', { class: 'btn ok', href: '/upload' }, '📷 새 앨범·사진 올리기'),
+      manageUrls.map(u => h('a', { class: 'btn secondary', href: u }, '부서 사진첩에서 관리하기')))]
+      : status === 'visible' ? [heroPanel, featuredBox(), await musicBox()] : [];
     if (!albums.length) return body.replaceChildren(...top, h('div', { class: 'notice' }, empty));
     body.replaceChildren(...top, ...await Promise.all(albums.map(a => albumPanel(a))));
   }
@@ -459,6 +475,7 @@
 
   async function showUsers() {
     const { users } = await api('/api/manage/users');
+    const { managers, mails } = await api('/api/manage/managers');
     const ROLE = { uploader: '올리는 사람', admin: '관리자' };
     const name = h('input', { type: 'text', placeholder: '예: 홍길동 (청년부)' });
     const email = h('input', { type: 'email', placeholder: 'example@gmail.com' });
@@ -491,10 +508,40 @@
             try { await save(u, other(u.role)); } catch (err) { alert(err.message); }
           } }, `${ROLE[other(u.role)]}(으)로 바꾸기`),
           h('button', { class: 'btn danger small', onclick: async () => {
-            if (!confirm(`${u.email} 의 권한을 모두 없앨까요?`)) return;
+            if (!confirm(`${u.email} 의 권한을 모두 없앨까요?${managers.some(m => m.email === u.email) ? '\n부서 담당도 함께 없어집니다.' : ''}`)) return;
             try { await api(`/api/manage/users/${encodeURIComponent(u.email)}`, { method: 'DELETE' }); showUsers(); }
             catch (err) { alert(err.message); }
           } }, '권한 없애기')))) : h('p', {}, '등록된 사람이 없습니다.')),
+      form, managerBox(managers, mails));
+  }
+
+  // 부서 담당: 맡은 부서의 앨범만 올리고 고칠 수 있는 사람
+  function managerBox(managers, mails) {
+    const name = h('input', { type: 'text', placeholder: '예: 유초등부 담당' });
+    const email = h('input', { type: 'email' });
+    // 부서를 고르면 정해 둔 부서 메일이 채워집니다 (메일 이름과 부서가 달라 헷갈리기 쉬움: youth@ 는 중고등부)
+    const fillMail = () => { if (!email.value || Object.values(mails).includes(email.value)) email.value = mails[dept.value] || ''; };
+    const dept = h('select', { onchange: fillMail }, h('option', { value: '' }, '부서를 고르세요'),
+      depts.filter(d => mails[d.id]).map(d => h('option', { value: d.id }, d.name)));
+    const msg = h('div', { class: 'error' });
+    const form = h('form', { class: 'form' },
+      h('p', {}, '맡은 부서의 앨범만 관리하는 분입니다. 사진 올리기, 이름·날짜·순서·대표 사진, 사진 빼기와 넣기, 앨범 내리기와 다시 올리기, 교회행사에도 보이기를 할 수 있습니다.'),
+      h('p', { class: 'meta' }, '다른 부서, 공개 설정, 메인 슬라이드쇼와 대문 배너, 완전히 지우기는 할 수 없습니다.'),
+      h('label', {}, '부서', dept), h('label', {}, '이름', name), h('label', {}, '이메일', email), msg,
+      h('button', { class: 'btn', type: 'submit' }, '부서 담당으로 등록하기'));
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      try { await api('/api/manage/managers', { json: { dept_id: dept.value, name: name.value, email: email.value } }); showUsers(); }
+      catch (err) { msg.textContent = err.message; }
+    });
+    return h('div', { id: 'managers' }, h('h2', {}, '부서 담당'),
+      h('div', { class: 'panel list' }, managers.length ? managers.map(m => h('div', { class: 'item' },
+        h('div', {}, h('strong', {}, m.name || '(이름 없음)'), ' ', h('span', { class: 'badge approved' }, `${m.dept_name} 담당`), h('div', { class: 'meta' }, m.email)),
+        h('button', { class: 'btn danger small', onclick: async () => {
+          if (!confirm(`${m.email} 의 ${m.dept_name} 담당을 없앨까요?`)) return;
+          try { await api('/api/manage/managers/remove', { json: { dept_id: m.dept_id, email: m.email } }); showUsers(); }
+          catch (err) { alert(err.message); }
+        } }, '담당 없애기'))) : h('p', {}, '등록된 부서 담당이 없습니다.')),
       form);
   }
 

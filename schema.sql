@@ -27,6 +27,16 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- 부서 담당: 그 부서 앨범만 관리하는 사람 (users 의 권한과 따로)
+CREATE TABLE IF NOT EXISTS dept_managers (
+  dept_id    TEXT NOT NULL REFERENCES depts(id),
+  email      TEXT NOT NULL,
+  name       TEXT,
+  added_by   TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (dept_id, email)
+);
+
 CREATE TABLE IF NOT EXISTS albums (
   id          TEXT PRIMARY KEY,
   dept_id     TEXT NOT NULL REFERENCES depts(id),
