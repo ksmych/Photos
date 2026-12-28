@@ -15,7 +15,7 @@
       ? `${me.email} 으로 로그인되어 있지만 관리자 명단에 없습니다. 관리자 명단에 추가하려면 사진첩 메인 관리자(목사님)에게 카톡이나 이메일(minsungseo@gmail.com)로 이메일 주소를 알려주세요.`
       : `로그인이 확인되지 않았습니다.${issue ? ` 이유: ${issue}` : ''}`;
     content.replaceChildren(h('div', { class: 'notice' },
-      h('p', {}, SITE ? '담당 선생님만 볼 수 있는 화면입니다.' : '관리자만 볼 수 있는 화면입니다.'),
+      h('p', {}, SITE ? '부서 담당만 볼 수 있는 화면입니다.' : '관리자만 볼 수 있는 화면입니다.'),
       h('p', { class: 'error' }, why),
       h('a', { class: 'btn', href: '/login?next=' + encodeURIComponent('/admin') }, '이메일로 로그인하기')));
     return;

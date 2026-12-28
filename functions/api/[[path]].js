@@ -42,7 +42,7 @@ export async function onRequest(context) {
   }
 }
 
-// 부서 주소(kids.ksmych.org 등)에서 열리는 것은 여기 적은 것뿐입니다. 앨범과 사진은 그 부서 것만.
+// 부서 주소(kids, youth, 2030.ksmych.org)에서 열리는 것은 여기 적은 것뿐입니다. 앨범과 사진은 그 부서 것만.
 async function siteAllows(parts, method, request, env, user, site) {
   const album = async id => (await env.DB.prepare('SELECT dept_id FROM albums WHERE id = ?').bind(id).first())?.dept_id === site.dept;
   const photo = async id => (await env.DB.prepare('SELECT a.dept_id FROM photos p JOIN albums a ON a.id = p.album_id WHERE p.id = ?').bind(id).first())?.dept_id === site.dept;

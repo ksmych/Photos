@@ -1,0 +1,26 @@
+/* 청년부: 저녁빛 짙은 바탕에 큰 사진 한 장, 글은 왼쪽에 조용히 */
+.sub {
+  --display: 'Gowun Batang'; --display-weight: 700; --head: #22323a; --band: #22323a; --foot: #e3e8e9; --pill: 2px;
+  --primary: #2c5560; --accent: #a23a22; --bg: #f3f5f5; --card: #fff; --text: #1d292e; --muted: #56656b; --line: #d3dadc; --ok: #2f6f4a; --radius: 2px;
+}
+.k-logo { color: #f3f5f5; }
+.k-logo img { border-radius: 2px; }
+.k-church { color: #b9c7cc; }
+.k-hero { background: #22323a; padding-bottom: 1.5rem; }
+.k-hero:has(.k-show:not([hidden])) { background: linear-gradient(#22323a 62%, #f3f5f5 62%); }
+.k-title { max-width: 1088px; text-align: left; }
+.sub .k-title h1 { color: #f3f5f5; font-size: clamp(2.2rem, 5vw, 3.2rem); }
+.k-title p { color: #b9c7cc; }
+.k-show { max-width: 1088px; border-radius: 2px; padding: 0; background: transparent; box-shadow: none; }
+.k-photo .pic { border-radius: 2px; background: #1d292e; aspect-ratio: 16 / 9; }
+.k-caption { padding: 0.9rem 0; }
+.sub .album-card { box-shadow: none; background: transparent; }
+.sub .album-card:hover { transform: none; box-shadow: none; }
+.sub .album-card:hover .name { text-decoration: underline; text-underline-offset: 3px; }
+.sub .album-card .info { padding: 0.6rem 0 0.9rem; }
+.sub .year h2 { border-bottom: 1px solid var(--primary); padding-bottom: 0.5rem; }
+.years a { border-width: 1px; }
+.sub .k-band h1 { color: #f3f5f5; }
+.k-band p { color: #b9c7cc; }
+.sub .photo-grid button { border-radius: 2px; }
+@media (max-width: 519px) { .k-photo .pic { aspect-ratio: 3 / 2; } .sub .album-card .info { padding: 0.5rem 0 0.7rem; } }

@@ -1,0 +1,9 @@
+/* 유초등부: 해가 뜬 언덕 */
+.sub {
+  --display: 'Jua'; --head: #fff6e3; --band: linear-gradient(#fff6e3, #e6f1dc); --foot: #f3efdf;
+  --primary: #3f6b45; --accent: #b8431f; --bg: #fffbf2; --card: #fff; --text: #43362c; --muted: #75675a; --line: #eadfca; --ok: #2f7a3d; --radius: 16px;
+}
+.k-hero { background: linear-gradient(#fff6e3, #d9eef6 78%); }
+.k-hero::before { content: ''; position: absolute; top: 28px; right: max(6vw, calc(50% - 560px)); width: 110px; height: 110px; border-radius: 50%; background: #ffd166; box-shadow: 0 0 0 18px #ffd16640; }
+.k-hero::after { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 34%; background: url("hills.svg") 0 0 / 100% 100% no-repeat; }
+@media (max-width: 519px) { .k-hero::before { top: 12px; right: 14px; width: 54px; height: 54px; box-shadow: 0 0 0 9px #ffd16640; } }

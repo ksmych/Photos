@@ -1,0 +1,21 @@
+/* 중고등부: 파란 바탕을 가로지르는 노란 띠, 운동복 같은 굵은 글씨 */
+.sub {
+  --display: 'Do Hyeon'; --head: #ffd60a; --band: linear-gradient(100deg, #1f45d8 0 72%, #1738b4 72%); --foot: #e6eaf6; --pill: 6px;
+  --primary: #1f45d8; --accent: #c2261a; --bg: #f5f7fd; --card: #fff; --text: #14193a; --muted: #565c7c; --line: #d5dbf0; --ok: #1f7a45; --radius: 6px;
+}
+.k-logo { font-size: 1.3rem; }
+.k-logo img { border-radius: 6px; }
+.k-church { color: #3d3a10; }
+.k-hero { background: #1f45d8; }
+.k-hero::before { content: ''; position: absolute; left: -5%; right: -5%; bottom: 9%; height: 46%; background: #ffd60a; transform: rotate(-4deg); }
+.k-hero:has(.k-show[hidden])::before { bottom: -30%; }   /* 사진이 없을 때는 띠를 글 아래로 */
+.sub .k-title h1 { color: #fff; font-size: clamp(3rem, 9vw, 5.2rem); line-height: 1; }
+.k-title p { color: #fff; }
+.k-show { border-radius: 8px; box-shadow: 10px 10px 0 #14193a; }
+.k-photo .pic { border-radius: 4px; }
+.sub .album-card { border: 2px solid var(--text); box-shadow: none; }
+.sub .album-card:hover { box-shadow: 5px 5px 0 var(--primary); }
+.sub .year h2 { font-size: 1.9rem; }
+.sub .k-band h1, .k-band p { color: #fff; }
+.sub .photo-grid button { border-radius: 4px; }
+@media (max-width: 519px) { .k-logo { font-size: 1.1rem; } .k-show { box-shadow: 6px 6px 0 #14193a; } }

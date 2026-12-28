@@ -1,0 +1,66 @@
+/* 부서 사진첩(유초등부, 중고등부, 청년부)이 함께 쓰는 자리와 크기. 색과 글꼴과 첫 화면의 그림은 <부서 id>/look.css 에 있습니다.
+   단추·크게 보기·올리기·관리 칸은 /css/site.css 를 함께 씁니다. */
+.sub h1, .sub h2, .k-logo, .k-caption strong, .years a { font-family: var(--display), 'Noto Sans KR', 'Malgun Gothic', sans-serif; font-weight: var(--display-weight, 400); letter-spacing: 0; }
+.sub h2 { font-size: 1.5rem; margin: 2.4rem 0 1rem; }
+.sub main { max-width: 1120px; }
+.sub main > h1 { font-size: 1.8rem; margin: 1rem 0; }
+
+.k-head { background: var(--head); position: sticky; top: 0; z-index: 40; }
+.k-head .inner { max-width: 1120px; margin: 0 auto; padding: 10px 16px; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.k-logo { display: flex; align-items: center; gap: 0.6rem; color: var(--text); text-decoration: none; font-size: 1.15rem; line-height: 1.2; }
+.k-logo img { border-radius: 12px; }
+.k-church { color: var(--muted); font-size: 0.85rem; white-space: nowrap; padding: 0.6rem 0; }
+
+/* 첫 화면: 이름과 소개 글 아래 사진 한 장 */
+.k-hero { position: relative; overflow: hidden; padding: 1.6rem 16px 4.5rem; }
+.k-hero > .k-title, .k-hero > .k-show { position: relative; z-index: 1; }
+.k-title { max-width: 860px; margin: 0 auto 1.3rem; text-align: center; }
+.sub .k-title h1 { font-size: clamp(2.3rem, 6vw, 3.4rem); margin: 0; color: var(--text); }
+.k-title p { font-size: 1.05rem; word-break: keep-all; text-wrap: balance; }
+.k-show { max-width: 860px; margin: 0 auto; background: #fff; border-radius: 22px; padding: 14px 14px 0; box-shadow: 0 10px 30px #5b4a2e33; }
+.k-photo { position: relative; }
+.k-photo .pic { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #eee; cursor: zoom-in; }
+.k-photo .pic img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.k-photo .backdrop { object-fit: cover; filter: blur(14px) brightness(0.8); transform: scale(1.1); }
+.k-photo .center { object-fit: contain; }
+.k-photo .arrow { background: #ffffffe6; color: var(--text); line-height: 0.9; }
+.k-photo .arrow:hover { background: #fff; }
+.k-caption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.1rem 1rem; padding: 0.8rem 0.4rem 1rem; color: var(--text); text-decoration: none; }
+.k-caption strong { font-size: 1.3rem; }
+.k-caption span { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+@media (orientation: landscape) and (max-height: 500px) { .k-head { position: static; } .k-photo .pic { aspect-ratio: auto; height: calc(100svh - 90px); } }
+
+.sub .album-card { border-radius: var(--radius); box-shadow: 0 3px 12px #5b4a2e1f; }
+.sub .album-card .info { display: block; }
+.sub .album-card .day { color: var(--muted); font-size: 0.85rem; }
+
+/* 해마다 나눈 앨범. 연도 단추를 누르면 그 해로 내려갑니다 */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.years { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.6rem 0 0; }
+.years a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border: 2px solid var(--primary); border-radius: var(--pill, 999px); background: var(--card); color: var(--primary); text-decoration: none; font-size: 1.1rem; }
+.years a:hover, .years a:focus-visible { background: var(--primary); color: #fff; }
+.year { scroll-margin-top: 72px; }
+.year h2 span { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-left: 0.7rem; }
+
+@media (max-width: 519px) {
+  .k-logo { font-size: 1rem; gap: 0.45rem; }
+  .k-logo img { width: 34px; height: 34px; }
+  .k-hero { padding: 1.1rem 12px 3.2rem; }
+  .k-show { padding: 10px 10px 0; border-radius: 18px; }
+  .k-photo .arrow { width: 44px; height: 44px; font-size: 1.6rem; }
+  .year .album-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sub .album-card .info { padding: 0.6rem 0.7rem 0.7rem; }
+}
+
+.k-band { background: var(--band); }
+.k-band .inner { max-width: 1120px; margin: 0 auto; padding: 1.6rem 16px 1.5rem; }
+.sub .k-band h1 { font-size: clamp(1.7rem, 5vw, 2.2rem); margin: 0; }
+.k-band p { color: var(--muted); }
+.sub .photo-grid button { border-radius: 12px; }
+.sub main .photo-grid { margin-top: 0.8rem; }
+.sub .good { font-weight: 700; color: var(--ok); }
+.sub #gate .form { max-width: 560px; margin: 1.5rem auto; }
+
+.k-foot { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 1.8rem 16px 2.2rem; background: var(--foot); margin-top: 2rem; }
+.k-foot a { color: var(--muted); }

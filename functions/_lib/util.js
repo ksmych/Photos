@@ -82,7 +82,7 @@ export async function getUser(request, env) {
   let email = null;
   const host = new URL(request.url).hostname;
   const site = siteOf(request.url);
-  if (env.DEV_USER_EMAIL && (LOCAL_HOSTS.has(host) || (site && host === `${site.dept}.localhost`))) {
+  if (env.DEV_USER_EMAIL && (LOCAL_HOSTS.has(host) || (site && host === site.local))) {
     const dev = request.headers.get('x-dev-user');
     email = dev === 'none' ? null : (dev || env.DEV_USER_EMAIL);
   } else if (env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
