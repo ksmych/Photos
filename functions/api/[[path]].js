@@ -139,8 +139,11 @@ function nextMondayKst(since) {
   return Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + days) - KST;
 }
 
+// 아이들 부서: 전체 공개여도 메인 슬라이드쇼에 저절로 걸리지 않습니다. 관리자가 "메인에 걸기"로 고를 때만.
+const NO_AUTO_FEATURE = ['kids', 'teens'];
+
 // 지금 메인 슬라이드쇼에 걸 앨범. 걸린 뒤 첫 월요일 0시(주일 밤 자정)까지는 그대로 두고,
-// 그때가 지났거나 걸린 앨범이 내려졌으면 공개 부서의 가장 최근 앨범으로 바꿉니다.
+// 그때가 지났거나 걸린 앨범이 내려졌으면 공개 부서(아이들 부서 빼고)의 가장 최근 앨범으로 바꿉니다.
 async function currentFeatured(env) {
   const depts = await listDepts(env);
   const open = depts.filter(d => d.access === 'public').map(d => d.id);
@@ -148,17 +151,21 @@ async function currentFeatured(env) {
     'SELECT album_id, since, chosen_by FROM featured ORDER BY id DESC LIMIT 1'
   ).first();
   const curAlbum = cur ? await getAlbum(env, cur.album_id) : null;
-  const valid = !!curAlbum && curAlbum.status !== 'rejected' && curAlbum.count > 0 && open.includes(curAlbum.dept_id);
+  const auto = open.filter(id => !NO_AUTO_FEATURE.includes(id));
+  const inTime = !!cur && Date.now() < nextMondayKst(cur.since);
+  // 아이들 부서 앨범은 직접 건 것만, 그 주에만
+  const valid = !!curAlbum && curAlbum.status !== 'rejected' && curAlbum.count > 0
+    && (auto.includes(curAlbum.dept_id) || (open.includes(curAlbum.dept_id) && cur.chosen_by !== 'auto' && inTime));
   const pack = (album, row) => ({
     album, since: row.since, chosen_by: row.chosen_by,
     until: new Date(nextMondayKst(row.since)).toISOString(),
   });
-  if (valid && Date.now() < nextMondayKst(cur.since)) return pack(curAlbum, cur);
-  if (!open.length) return null;
-  const marks = open.map(() => '?').join(',');
+  if (valid && inTime) return pack(curAlbum, cur);
+  if (!auto.length) return null;
+  const marks = auto.map(() => '?').join(',');
   const { results } = await env.DB.prepare(
     `SELECT ${ALBUM_COLS} FROM albums a WHERE ${VISIBLE} AND a.dept_id IN (${marks}) ORDER BY COALESCE(a.event_date, substr(a.created_at, 1, 10)) DESC, a.created_at DESC LIMIT 10`
-  ).bind(...open).all();
+  ).bind(...auto).all();
   const newest = results.find(a => a.count > 0);
   if (!newest) return valid ? pack(curAlbum, cur) : null;
   await env.DB.prepare("INSERT INTO featured (album_id, chosen_by) VALUES (?, 'auto')").bind(newest.id).run();

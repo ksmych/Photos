@@ -122,20 +122,24 @@
       paint();
       return t;
     }));
-    // 교회 사진첩에도 보이기: 고른 사진만 교회행사에도 나옵니다 (잠긴 부서 앨범에서만 보이는 칸)
+    // 교회 사진첩에도 보이기: 고른 사진만 교회행사에도 나옵니다 (교회행사가 아닌 모든 부서의 앨범에 보이는 칸)
     const church = deptName(SHARE_DEPT);
     const shareBox = h('div', { class: 'share-box' });
     function paintShare() {
       const n = photos.filter(p => p.shared).length;
-      shareBox.hidden = a.status === 'rejected' || a.dept_id === SHARE_DEPT || (deptPublic(a.dept_id) && !n);
+      shareBox.hidden = a.status === 'rejected' || a.dept_id === SHARE_DEPT;
       if (shareBox.hidden) return shareBox.replaceChildren();
+      const dept = deptName(a.dept_id), open = deptPublic(a.dept_id);   // 전체 공개 부서면 이미 누구나 보는 사진
       const into = a.share_target && (albumsNow.find(x => x.id === a.share_target) || { title: '다른 앨범' });
       shareBox.replaceChildren(...[
         h('h4', {}, `교회 사진첩(${church})에도 보이기 `, h('span', { class: `badge ${n ? 'pending' : ''}` }, n ? `켜짐 · ${n}장` : '꺼짐')),
         n ? h('p', {}, into ? ['교회행사 앨범 ', h('strong', {}, into.title), ' 안에 넣어 보이는 중'] : `${church}에 따로 앨범으로 보이는 중`) : null,
-        h('p', { class: 'meta' }, n
-          ? `이 ${n}장은 로그인하지 않은 사람도 누구나 볼 수 있습니다. 나머지 사진은 ${deptName(a.dept_id)}에서 허락받은 분만 봅니다.`
-          : `지금은 ${deptName(a.dept_id)}에서 허락받은 분만 봅니다. 사진을 골라 켜면, 고른 사진만 로그인하지 않은 사람도 누구나 볼 수 있게 됩니다.`),
+        h('p', { class: 'meta' }, open
+          ? (n ? `이 ${n}장은 ${dept}와 ${church} 두 곳에 보입니다. 나중에 ${dept}를 잠가도 ${church}에는 계속 보이니, 그때는 여기서도 꺼 주세요.`
+            : `${dept} 사진은 이미 누구나 볼 수 있습니다. 사진을 골라 켜면 ${church}에도 함께 보입니다.`)
+          : n
+          ? `이 ${n}장은 로그인하지 않은 사람도 누구나 볼 수 있습니다. 나머지 사진은 ${dept}에서 허락받은 분만 봅니다.`
+          : `지금은 ${dept}에서 허락받은 분만 봅니다. 사진을 골라 켜면, 고른 사진만 로그인하지 않은 사람도 누구나 볼 수 있게 됩니다.`),
         h('div', { class: 'row' },
           h('button', { class: 'btn small', onclick: () => openSharePicker(a, photos, saveShare) }, n ? '사진·방법 바꾸기' : '보일 사진 고르기'),
           n ? h('a', { class: 'btn secondary small', href: `/album.html?id=${into ? a.share_target : `${a.id}&shared=1`}`, target: '_blank' }, `${church}에서 보기`) : null,
@@ -226,7 +230,7 @@
           const date = prompt('행사 날짜 (예: 2026-11-15). 앨범 이름 앞의 날짜도 같이 바뀝니다', a.event_date || '');
           if (date == null) return;
           await api(`/api/manage/albums/${a.id}`, { method: 'PATCH', json: { title, event_date: date } });
-          select(a.status);
+          select(a.status === 'rejected' ? 'rejected' : 'visible');
         } }, '이름·날짜 고치기'),
         h('button', { class: 'btn secondary small', onclick: e => downloadZip(e.target, `${deptName(a.dept_id)}_${a.title}`,
           photos.map(p => ({ url: img('orig', p.id), path: p.orig_name || `${p.id}.jpg` }))) }, '원본 모두 받기'),
@@ -304,7 +308,7 @@
 
   // 교회행사에도 보일 사진과 방법을 고르는 창. 아래 단추를 누르고 확인해야 켜집니다
   function openSharePicker(a, photos, save) {
-    const church = deptName(SHARE_DEPT);
+    const church = deptName(SHARE_DEPT), open = deptPublic(a.dept_id);
     const list = photos.filter(p => !p.hidden && p.qc_status === 'done');
     const picked = new Set(list.filter(p => p.shared).map(p => p.id));
     // 방법: 'own' 따로 앨범으로 / 'into' 교회행사 앨범 안에. 처음에는 아무것도 골라 두지 않습니다
@@ -327,7 +331,7 @@
     const target = () => (way === 'into' ? into.value : null);
     const done = h('button', { class: 'btn ok', type: 'button', onclick: async () => {
       const where = way === 'into' ? `${church} 앨범 "${into.selectedOptions[0].textContent}" 안에 넣어` : `${church}에 따로 앨범으로`;
-      if (picked.size && !confirm(`고른 ${picked.size}장은 로그인하지 않은 사람도, 인터넷에서 누구나 볼 수 있게 됩니다.\n아이들 얼굴이 나온 사진이면 보여도 괜찮은지 한 번 더 확인해 주세요.\n\n${where} 보이게 할까요?`)) return;
+      if (picked.size && !confirm(open ? `고른 ${picked.size}장을 ${where} 보이게 할까요?` : `고른 ${picked.size}장은 로그인하지 않은 사람도, 인터넷에서 누구나 볼 수 있게 됩니다.\n아이들 얼굴이 나온 사진이면 보여도 괜찮은지 한 번 더 확인해 주세요.\n\n${where} 보이게 할까요?`)) return;
       if (await save([...picked], target())) dialog.close();
     } });
     const cells = list.map((p, i) => h('button', { type: 'button', 'aria-label': `${i + 1}번째 사진`, onclick: () => {
@@ -349,7 +353,8 @@
       h('div', { class: 'picker-head' },
         h('strong', {}, `${church}에도 보이기`),
         h('button', { class: 'btn secondary small', type: 'button', onclick: () => dialog.close() }, '그만두기')),
-      h('p', { class: 'error' }, '여기서 고른 사진은 로그인하지 않은 사람도 누구나 볼 수 있습니다.'),
+      open ? h('p', {}, `${deptName(a.dept_id)} 사진은 이미 누구나 볼 수 있습니다. 고른 사진이 ${church}에도 함께 보입니다.`)
+        : h('p', { class: 'error' }, '여기서 고른 사진은 로그인하지 않은 사람도 누구나 볼 수 있습니다.'),
       h('p', { class: 'meta' }, `${deptName(a.dept_id)} · ${a.title}`),
       h('h3', {}, '1. 어떻게 보일까요?'), ways,
       h('h3', {}, '2. 보일 사진을 누르세요'),
@@ -374,7 +379,7 @@
       h('p', { class: 'meta' }, `${featured.chosen_by === 'auto' ? '가장 최근 앨범이라 자동으로' : '목사님이 직접'} 걸렸습니다. `,
         left ? `${new Date(until - 1).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' })} 밤 자정까지 걸려 있고, 그때 한 주 동안 올라온 가장 최근 앨범으로 바뀝니다.`
              : ''),
-      h('p', { class: 'meta' }, '지금 바꾸시려면 아래 앨범에서 "★ 메인에 걸기"를 누르세요. 그 앨범이 다음 주일 밤 자정까지 걸립니다.'),
+      h('p', { class: 'meta' }, '지금 바꾸시려면 아래 앨범에서 "★ 메인에 걸기"를 누르세요. 그 앨범이 다음 주일 밤 자정까지 걸립니다. 유초등부·중고등부 앨범은 전체 공개여도 저절로 걸리지 않고, 직접 거실 때만 걸립니다.'),
       featured.chosen_by !== 'auto' ? h('button', { class: 'btn secondary small', onclick: async () => {
         if (!confirm('직접 고른 것을 취소하고, 가장 최근 앨범이 자동으로 걸리게 할까요?')) return;
         await api('/api/manage/featured/auto', { method: 'POST' });
