@@ -1,7 +1,7 @@
 // 사진첩 API. 공개(/api/...)와 관리(/api/manage/...)로 나뉩니다.
 import {
   json, fail, getUser, isStaff, isAdmin, hashPassword, deptToken, deptCookieName,
-  canViewDept, timingSafeEqualHex, authIssue,
+  canViewDept, timingSafeEqualHex, authIssue, SHARE_DEPT,
 } from '../_lib/util.js';
 
 const MAX_ORIGINAL = 60 * 1024 * 1024;   // 원본 한 장 최대 60MB
@@ -86,6 +86,27 @@ async function albumPhotos(env, albumId, { all = false } = {}) {
      FROM photos p WHERE album_id = ? ${all ? '' : 'AND ' + SHOWN} ORDER BY sort, created_at`
   ).bind(albumId).all();
   return results.map(p => ({ ...p, qc_flags: p.qc_flags ? JSON.parse(p.qc_flags) : [] }));
+}
+
+// 교회행사에도 보이기로 고른 사진(shares)이 있는 다른 부서 앨범. 장수와 표지는 고른 사진만으로 만들고,
+// 고르지 않은 사진의 장수·번호나 올린 사람은 내보내지 않습니다. albumId 를 주면 그 앨범만.
+async function sharedAlbums(env, albumId = null) {
+  const mine = `FROM photos p JOIN shares s ON s.photo_id = p.id WHERE p.album_id = a.id AND ${SHOWN}`;
+  const { results } = await env.DB.prepare(
+    `SELECT a.id, a.title, a.event_date, a.created_at, (SELECT COUNT(*) ${mine}) AS count,
+       (SELECT p.id ${mine} ORDER BY EXISTS (SELECT 1 FROM settings c WHERE c.key = 'cover:' || p.album_id AND c.value = p.id) DESC, p.sort, p.created_at LIMIT 1) AS cover
+     FROM albums a WHERE ${VISIBLE} AND a.dept_id != ?1 AND (?2 IS NULL OR a.id = ?2)
+       AND a.id IN (SELECT p.album_id FROM shares s JOIN photos p ON p.id = s.photo_id)`
+  ).bind(SHARE_DEPT, albumId).all();
+  return results.filter(a => a.count > 0).map(a => ({ ...a, dept_id: SHARE_DEPT, shared: true }));
+}
+
+async function sharedPhotos(env, albumId) {
+  const { results } = await env.DB.prepare(
+    `SELECT p.id, p.width, p.height FROM photos p JOIN shares s ON s.photo_id = p.id
+     WHERE p.album_id = ? AND ${SHOWN} ORDER BY p.sort, p.created_at`
+  ).bind(albumId).all();
+  return results;
 }
 
 // 걸린 때(UTC 문자열) 다음에 오는 첫 월요일 0시(한국 시간)를 UTC 밀리초로
@@ -231,7 +252,14 @@ async function publicApi(parts, method, request, env, user) {
       `SELECT ${ALBUM_COLS} FROM albums a WHERE a.dept_id = ? AND ${VISIBLE}
        ORDER BY COALESCE(a.event_date, substr(a.created_at, 1, 10)) DESC, a.created_at DESC`
     ).bind(id).all();
-    return json({ dept: publicDept(dept), unlocked: true, albums: results.filter(a => a.count > 0) });
+    const albums = results.filter(a => a.count > 0);
+    const shared = id === SHARE_DEPT ? await sharedAlbums(env) : [];
+    if (shared.length) {
+      const key = a => `${a.event_date || a.created_at.slice(0, 10)} ${a.created_at}`;
+      albums.push(...shared);
+      albums.sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0));
+    }
+    return json({ dept: publicDept(dept), unlocked: true, albums });
   }
 
   // 허락받은 사람만 보는 부서: 로그인한 사람이 열람 요청
@@ -261,6 +289,15 @@ async function publicApi(parts, method, request, env, user) {
     const token = await deptToken(env, dept);
     const cookie = `${deptCookieName(id)}=${token}; Path=/; Max-Age=${60 * 60 * 24 * 180}; HttpOnly; Secure; SameSite=Lax`;
     return json({ ok: true }, 200, { 'set-cookie': cookie });
+  }
+
+  // 교회행사에서 연 다른 부서 앨범 (?shared=1): 누가 열어도 고른 사진만
+  if (res === 'albums' && id && method === 'GET' && new URL(request.url).searchParams.has('shared')) {
+    const dept = await getDept(env, SHARE_DEPT);
+    const [album] = await sharedAlbums(env, id);
+    if (!dept || !album) return fail(404, '없는 앨범입니다');
+    if (!(await canViewDept(request, env, dept, user))) return json({ locked: true, dept: publicDept(dept) }, 403);
+    return json({ album, dept: publicDept(dept), photos: await sharedPhotos(env, id) });
   }
 
   if (res === 'albums' && id && method === 'GET') {
@@ -330,7 +367,9 @@ async function manage(parts, method, request, env, user) {
 
     if (!action && method === 'GET') {
       if (!isAdmin(user) && !mine) return fail(403, '권한이 없습니다');
-      return json({ album, photos: await albumPhotos(env, id, { all: true }) });
+      const { results } = await env.DB.prepare(
+        'SELECT s.photo_id FROM shares s JOIN photos p ON p.id = s.photo_id WHERE p.album_id = ?').bind(id).all();
+      return json({ album, photos: await albumPhotos(env, id, { all: true }), shared: results.map(r => r.photo_id) });
     }
 
     // 올리기를 마쳤을 때: 자동 선별(GitHub Actions)을 깨웁니다
@@ -434,12 +473,32 @@ async function manage(parts, method, request, env, user) {
       return json({ featured: await currentFeatured(env) });
     }
 
+    // 교회행사에도 보이기: 보낸 ids 만 공유하고 나머지는 끕니다. 빈 목록이면 모두 끔
+    // 사진이 빠지거나 앨범을 내리거나 부서를 옮기면 공유도 꺼지고, 다시 켜려면 여기서 새로 골라야 합니다.
+    if (action === 'share' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      if (!Array.isArray(body.ids)) return fail(400, '사진 목록이 맞지 않습니다');
+      const ids = [...new Set(body.ids.map(String))];
+      if (ids.length) {
+        if (album.dept_id === SHARE_DEPT) return fail(400, '이미 교회행사에 있는 앨범입니다');
+        if (album.status === 'rejected') return fail(400, '내린 앨범은 교회행사에 보일 수 없습니다');
+        const shown = new Set((await albumPhotos(env, id)).map(p => p.id));
+        if (ids.some(x => !shown.has(x))) return fail(400, '사이트에 보이는 이 앨범의 사진만 고를 수 있습니다. 새로 고친 뒤 다시 해 주세요');
+      }
+      await env.DB.batch([
+        unshareAlbum(env, id),
+        env.DB.prepare('INSERT INTO shares (photo_id, shared_by) SELECT value, ? FROM json_each(?)').bind(user.email, JSON.stringify(ids)),
+      ]);
+      return json({ ok: true, shared: ids });
+    }
+
     // restore: 다시 올리기 / reject: 사이트에서 내리기
     if (['restore', 'reject'].includes(action) && method === 'POST') {
       const status = { restore: 'pending', reject: 'rejected' }[action];
       await env.DB.prepare(
         "UPDATE albums SET status = ?, reviewed_by = ?, reviewed_at = strftime('%Y-%m-%d %H:%M:%f','now') WHERE id = ?"
       ).bind(status, user.email, id).run();
+      if (action === 'reject') await unshareAlbum(env, id).run();
       return json({ album: await getAlbum(env, id) });
     }
 
@@ -451,6 +510,7 @@ async function manage(parts, method, request, env, user) {
       const deptId = body.dept_id || album.dept_id;
       if (!title) return fail(400, '행사 이름을 적어 주세요');
       if (!(await getDept(env, deptId))) return fail(400, '없는 부서입니다');
+      if (deptId !== album.dept_id) await unshareAlbum(env, id).run();
       await env.DB.prepare('UPDATE albums SET title = ?, event_date = ?, dept_id = ? WHERE id = ?')
         .bind(title, eventDate, deptId, id).run();
       return json({ album: await getAlbum(env, id) });
@@ -529,6 +589,7 @@ async function manage(parts, method, request, env, user) {
     const body = await request.json().catch(() => ({}));
     await env.DB.prepare("UPDATE photos SET hidden = ?, hidden_by = 'admin' WHERE id = ?")
       .bind(body.hidden ? 1 : 0, id).run();
+    if (body.hidden) await env.DB.prepare('DELETE FROM shares WHERE photo_id = ?').bind(id).run();
     return json({ ok: true });
   }
 
@@ -633,6 +694,11 @@ async function manage(parts, method, request, env, user) {
   return fail(404, '없는 주소입니다');
 }
 
+// 앨범 사진의 "교회행사에도 보이기" 를 모두 끕니다 (사진을 지울 때는 표 설정으로 저절로 지워짐)
+function unshareAlbum(env, albumId) {
+  return env.DB.prepare('DELETE FROM shares WHERE photo_id IN (SELECT id FROM photos WHERE album_id = ?)').bind(albumId);
+}
+
 async function deletePhotoObjects(env, photo) {
   await env.PHOTOS.delete([
     photo.orig_key,
@@ -712,7 +778,10 @@ async function qcApi(parts, method, request, env) {
          WHERE id = ? AND album_id = ?`
       ).bind(JSON.stringify(r.flags || []), r.score ?? null, hidden, photoId, id));
     }
-    if (stmts.length) await env.DB.batch(stmts);
+    if (stmts.length) {
+      await env.DB.batch([...stmts, env.DB.prepare(
+        'DELETE FROM shares WHERE photo_id IN (SELECT id FROM photos WHERE album_id = ? AND hidden = 1)').bind(id)]);
+    }
     return json({ ok: true, updated: stmts.length });
   }
 

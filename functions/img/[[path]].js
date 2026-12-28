@@ -1,6 +1,6 @@
 // 사진 파일 내보내기: /img/thumb/<id>, /img/web/<id>, /img/orig/<id>
-// 원본은 관리자만, 나머지는 승인된 앨범 + 부서 공개 여부에 따라.
-import { getUser, isStaff, isAdmin, canViewDept } from '../_lib/util.js';
+// 원본은 관리자만, 나머지는 승인된 앨범 + 부서 공개 여부에 따라. 교회행사에도 보이기로 고른 사진은 교회행사 공개 여부로도 봅니다.
+import { getUser, isStaff, isAdmin, canViewDept, SHARE_DEPT } from '../_lib/util.js';
 
 export async function onRequestGet({ request, env, params }) {
   const [kind, id] = params.path || [];
@@ -14,6 +14,7 @@ export async function onRequestGet({ request, env, params }) {
   if (!photo) return new Response('Not found', { status: 404 });
 
   const user = await getUser(request, env);
+  let viaShare = false;   // 원래 부서는 못 보지만 교회행사에서 볼 수 있는 사진
   if (kind === 'orig') {
     if (!isAdmin(user)) return new Response('관리자만 원본을 받을 수 있습니다', { status: 403 });
   } else {
@@ -21,12 +22,16 @@ export async function onRequestGet({ request, env, params }) {
     const shown = photo.status !== 'rejected' && !photo.hidden && photo.qc_status === 'done';
     if (!shown && !staffCanSee) return new Response('Not found', { status: 404 });
     if (!(await canViewDept(request, env, { id: photo.dept_id, access: photo.access, pw_hash: photo.pw_hash }, user))) {
-      return new Response('비밀번호가 필요합니다', { status: 403 });
+      const dept = await env.DB.prepare(
+        'SELECT d.id, d.access, d.pw_hash FROM shares s JOIN depts d ON d.id = ? WHERE s.photo_id = ?'
+      ).bind(SHARE_DEPT, id).first();
+      viaShare = !!dept && await canViewDept(request, env, dept, user);
+      if (!viaShare) return new Response('비밀번호가 필요합니다', { status: 403 });
     }
   }
 
   const key = kind === 'orig' ? photo.orig_key : `${kind}/${photo.album_id}/${photo.id}.jpg`;
-  const obj = await env.PHOTOS.get(key);
+  const obj = await env.PHOTOS.get(key, viaShare ? { onlyIf: request.headers } : undefined);
   if (!obj) return new Response('Not found', { status: 404 });
 
   const headers = new Headers();
@@ -35,6 +40,11 @@ export async function onRequestGet({ request, env, params }) {
   headers.set('x-robots-tag', 'noindex, noimageindex, noai, noimageai');
   const isPublic = kind !== 'orig' && photo.status !== 'rejected' && !photo.hidden && photo.access === 'public';
   headers.set('cache-control', isPublic ? 'public, max-age=86400' : 'private, max-age=3600');
+  if (viaShare) {
+    // 공유를 끄면 바로 안 보이도록, 볼 때마다 서버에 다시 묻게 합니다 (그대로면 304 로 짧게 답함)
+    headers.set('cache-control', 'private, no-cache');
+    if (!obj.body) return new Response(null, { status: 304, headers });
+  }
   if (kind === 'orig') {
     const name = photo.orig_name || `${photo.id}.jpg`;
     headers.set('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`);

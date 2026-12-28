@@ -87,6 +87,13 @@ CREATE TABLE IF NOT EXISTS backups (
 CREATE INDEX IF NOT EXISTS photos_album ON photos (album_id, sort);
 CREATE INDEX IF NOT EXISTS photos_qc ON photos (qc_status);
 
+-- 교회 사진첩(교회행사)에도 보이기로 고른 사진. 사진은 원래 부서에 한 장만 있고, 여기에는 번호만 적습니다.
+CREATE TABLE IF NOT EXISTS shares (
+  photo_id   TEXT PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE,
+  shared_by  TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 INSERT OR IGNORE INTO depts (id, name, sort, access) VALUES
   ('church-events', '교회행사', 1, 'public'),
   ('newcomers',     '새가족',   2, 'public'),

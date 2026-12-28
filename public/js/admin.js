@@ -14,6 +14,7 @@
     return;
   }
   const { depts } = await api('/api/manage/depts');
+  const SHARE_DEPT = 'church-events';   // 고른 사진이 함께 보이는 부서 (functions/_lib/util.js 와 같은 값)
   const deptName = id => (depts.find(d => d.id === id) || {}).name || id;
 
   const STATUS = { pending: '부서 사진첩', approved: '부서 사진첩', rejected: '내림' };
@@ -58,7 +59,8 @@
   select('visible');
 
   async function albumPanel(a) {
-    const { photos } = await api(`/api/manage/albums/${a.id}`);
+    const { photos, shared } = await api(`/api/manage/albums/${a.id}`);
+    photos.forEach(p => { p.shared = shared.includes(p.id); });
     a.photos = photos;   // 대문 배너 고르기 창에서도 씁니다
     const FLAG = { blurry: '흔들림', dark: '어두움', bright: '너무 밝음', duplicate: '비슷한 사진', eyes_closed: '눈 감음', error: '검사 실패' };
     const shown = () => photos.filter(p => !p.hidden).length;
@@ -81,11 +83,13 @@
           photos.splice(photos.indexOf(p), 1);
           t.remove();
           updateSummary();
+          paintShare();
           if (hero && hero.photo_id === p.id) loadHero();
         } }, '✕'));
       const paint = () => {
         t.classList.toggle('off', !!p.hidden);
         t.classList.toggle('cover', p.id === coverPick);
+        t.classList.toggle('shared', p.shared);
         t.classList.toggle('hero-pick', !!hero && p.id === hero.photo_id);
         const why = (p.qc_flags || []).map(f => FLAG[f] || f).join(', ');
         let left = '';
@@ -93,15 +97,18 @@
           const days = 7 - Math.floor((Date.now() - Date.parse(p.qc_done_at.replace(' ', 'T') + 'Z')) / 86400000);
           left = ` · ${Math.max(days, 0)}일 뒤 삭제`;
         }
-        label.textContent = p.hidden ? `빠짐${why ? ' · ' + why : ''}${left}` : (p.qc_status === 'pending' ? '검사 중' : '');
+        label.textContent = p.hidden ? `빠짐${why ? ' · ' + why : ''}${left}` : (p.qc_status === 'pending' ? '검사 중' : p.shared ? '교회행사에도 보임' : '');
       };
+      p.paint = paint;
       // 누르면 보이기/빼기 전환
       pic.addEventListener('click', async () => {
         const hidden = !p.hidden;
         await api(`/api/manage/photos/${p.id}/visibility`, { json: { hidden } });
         p.hidden = hidden ? 1 : 0;
+        if (hidden) p.shared = false;   // 뺀 사진은 교회행사에서도 빠지고, 다시 넣어도 저절로 켜지지 않습니다
         paint();
         updateSummary();
+        paintShare();
         if (hero && hero.photo_id === p.id) loadHero();
       });
       // 순서 바꾸기: ◀ 앞으로, ▶ 뒤로. "★ 대표" 는 순서를 건드리지 않고 대표 사진만 정합니다
@@ -114,6 +121,32 @@
       paint();
       return t;
     }));
+    // 교회 사진첩에도 보이기: 고른 사진만 교회행사에도 나옵니다 (잠긴 부서 앨범에서만 보이는 칸)
+    const shareBox = h('div', { class: 'share-box' });
+    function paintShare() {
+      const n = photos.filter(p => p.shared).length;
+      shareBox.hidden = a.status === 'rejected' || a.dept_id === SHARE_DEPT || (deptPublic(a.dept_id) && !n);
+      if (shareBox.hidden) return shareBox.replaceChildren();
+      shareBox.replaceChildren(...[
+        h('h4', {}, `교회 사진첩(${deptName(SHARE_DEPT)})에도 보이기 `, h('span', { class: `badge ${n ? 'pending' : ''}` }, n ? `켜짐 · ${n}장` : '꺼짐')),
+        h('p', { class: 'meta' }, n
+          ? `이 ${n}장은 로그인하지 않은 사람도 누구나 볼 수 있습니다. 나머지 사진은 ${deptName(a.dept_id)}에서 허락받은 분만 봅니다.`
+          : `지금은 ${deptName(a.dept_id)}에서 허락받은 분만 봅니다. 사진을 골라 켜면, 고른 사진만 로그인하지 않은 사람도 누구나 볼 수 있게 됩니다.`),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn small', onclick: () => openSharePicker(a, photos, saveShare) }, n ? '고른 사진 바꾸기' : '보일 사진 고르기'),
+          n ? h('a', { class: 'btn secondary small', href: `/album.html?id=${a.id}&shared=1`, target: '_blank' }, `${deptName(SHARE_DEPT)}에서 보기`) : null,
+          n ? h('button', { class: 'btn danger small', onclick: () => saveShare([]) }, '모두 끄기') : null),
+      ]);
+    }
+    async function saveShare(ids) {
+      try {
+        const r = await api(`/api/manage/albums/${a.id}/share`, { json: { ids } });
+        photos.forEach(p => { p.shared = r.shared.includes(p.id); p.paint(); });
+        paintShare();
+        return true;
+      } catch (err) { alert(err.message); return false; }
+    }
+    paintShare();
     async function pickCover(p) {
       const next = coverPick === p.id ? null : p.id;
       try {
@@ -156,6 +189,7 @@
       h('div', { class: 'meta' }, [deptName(a.dept_id), a.event_date && fmtDate(a.event_date), `사진 ${photos.length}장`, `올린 사람 ${a.created_by}`].filter(Boolean).join(' · ')),
       summary,
       thumbs,
+      shareBox,
       h('div', { class: 'row' },
         h('button', { class: 'btn secondary small', onclick: () => lightbox.open(photos.filter(p => !p.hidden), 0) }, '크게 보기'),
         a.status !== 'rejected' && !(featured && featured.album.id === a.id) && deptPublic(a.dept_id)
@@ -230,6 +264,43 @@
           'aria-label': `${a.title} ${i + 1}번째 사진`, onclick: () => choose(p.id),
         }, h('img', { src: img('thumb', p.id), alt: '', loading: 'lazy' })))),
       ]).flat() : h('p', {}, '고를 수 있는 사진이 아직 없습니다.'));
+    document.body.append(dialog);
+    document.body.style.overflow = 'hidden';
+    dialog.showModal();
+  }
+
+  // 교회행사에도 보일 사진을 고르는 창. 아래 단추를 누르고 확인해야 켜집니다
+  function openSharePicker(a, photos, save) {
+    const list = photos.filter(p => !p.hidden && p.qc_status === 'done');
+    const picked = new Set(list.filter(p => p.shared).map(p => p.id));
+    const done = h('button', { class: 'btn ok', type: 'button', onclick: async () => {
+      if (picked.size && !confirm(`고른 ${picked.size}장은 로그인하지 않은 사람도, 인터넷에서 누구나 볼 수 있게 됩니다.\n아이들 얼굴이 나온 사진이면 보여도 괜찮은지 한 번 더 확인해 주세요.\n\n${deptName(SHARE_DEPT)}에도 보이게 할까요?`)) return;
+      if (await save([...picked])) dialog.close();
+    } });
+    const cells = list.map((p, i) => h('button', { type: 'button', 'aria-label': `${i + 1}번째 사진`, onclick: () => {
+      if (!picked.delete(p.id)) picked.add(p.id);
+      paint();
+    } }, h('img', { src: img('thumb', p.id), alt: '', loading: 'lazy' })));
+    const paint = () => {
+      cells.forEach((c, i) => { c.classList.toggle('on', picked.has(list[i].id)); c.setAttribute('aria-pressed', String(picked.has(list[i].id))); });
+      done.textContent = picked.size ? `고른 ${picked.size}장을 ${deptName(SHARE_DEPT)}에도 보이기` : `${deptName(SHARE_DEPT)}에 아무 사진도 안 보이기`;
+    };
+    const all = on => { picked.clear(); if (on) list.forEach(p => picked.add(p.id)); paint(); };
+    const dialog = h('dialog', { class: 'picker share-picker', 'aria-label': '교회 사진첩에도 보일 사진 고르기', onclose: () => {
+      dialog.remove();
+      document.body.style.overflow = '';
+    } },
+      h('div', { class: 'picker-head' },
+        h('strong', {}, '보일 사진을 누르세요'),
+        h('button', { class: 'btn secondary small', type: 'button', onclick: () => dialog.close() }, '그만두기')),
+      h('p', { class: 'error' }, '여기서 고른 사진은 로그인하지 않은 사람도 누구나 볼 수 있습니다.'),
+      h('p', { class: 'meta' }, `${deptName(a.dept_id)} · ${a.title}`),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn secondary small', type: 'button', onclick: () => all(true) }, `모두 고르기 (${list.length}장)`),
+        h('button', { class: 'btn secondary small', type: 'button', onclick: () => all(false) }, '모두 풀기')),
+      list.length ? h('div', { class: 'picker-grid' }, cells) : h('p', {}, '고를 수 있는 사진이 아직 없습니다. 자동 선별이 끝난 사진만 나옵니다.'),
+      h('div', { class: 'picker-foot' }, done));
+    paint();
     document.body.append(dialog);
     document.body.style.overflow = 'hidden';
     dialog.showModal();

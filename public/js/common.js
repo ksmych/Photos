@@ -48,7 +48,7 @@ function param(name) {
 }
 
 function albumCard(a) {
-  return h('a', { class: 'album-card', href: `/album.html?id=${encodeURIComponent(a.id)}` },
+  return h('a', { class: 'album-card', href: `/album.html?id=${encodeURIComponent(a.id)}${a.shared ? '&shared=1' : ''}` },
     h('div', { class: 'thumb' },
       a.cover ? h('img', { src: img('thumb', a.cover), alt: '', loading: 'lazy' }) : h('div', { class: 'noimg' }, '📷')),
     h('div', { class: 'info' },
