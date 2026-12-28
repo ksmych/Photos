@@ -336,7 +336,7 @@ async function publicApi(parts, method, request, env, user) {
       return json({ locked: true, dept: publicDept(dept) }, 403);
     }
     const photos = publicPhotos(await albumPhotos(env, id));
-    if (dept.id === SHARE_DEPT) {
+    if (dept.id === SHARE_DEPT && album.status !== 'rejected') {
       const guests = await guestPhotos(env, id);   // 이 앨범 사진 뒤에
       album.count += guests.length;
       photos.push(...guests);
