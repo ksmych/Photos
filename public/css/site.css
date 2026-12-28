@@ -232,6 +232,14 @@ main.home { max-width: 1400px; }
 .share-box[hidden] { display: none; }
 .share-box h4 { font-size: 1rem; margin-bottom: 0.3rem; }
 .share-box .row { margin-top: 0.6rem; }
+.panel[id^="album-"] { scroll-margin-top: 80px; }
+.ways { display: grid; gap: 0.6rem; }
+.ways .way { padding: 0.7rem 0.9rem; border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.ways .way:has(input:checked) { border-color: var(--ok); }
+.ways label { display: flex; gap: 0.7rem; align-items: flex-start; cursor: pointer; }
+.ways input { width: 22px; height: 22px; margin-top: 0.15rem; flex-shrink: 0; accent-color: var(--ok); }
+.ways select { font: inherit; width: 100%; min-height: 48px; margin-top: 0.6rem; padding: 0.4rem 0.6rem; border: 2px solid var(--line); border-radius: 10px; background: #fff; }
+.picker-foot .btn:disabled { background: #999; border-color: #999; cursor: default; }
 .thumbs .t.shared .qc { color: var(--ok); }
 .share-picker .picker-grid { margin-top: 0.8rem; }
 .share-picker .picker-grid button { position: relative; }

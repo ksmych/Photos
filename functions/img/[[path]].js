@@ -23,7 +23,8 @@ export async function onRequestGet({ request, env, params }) {
     if (!shown && !staffCanSee) return new Response('Not found', { status: 404 });
     if (!(await canViewDept(request, env, { id: photo.dept_id, access: photo.access, pw_hash: photo.pw_hash }, user))) {
       const dept = await env.DB.prepare(
-        'SELECT d.id, d.access, d.pw_hash FROM shares s JOIN depts d ON d.id = ? WHERE s.photo_id = ?'
+        `SELECT d.id, d.access, d.pw_hash FROM shares s JOIN depts d ON d.id = ? LEFT JOIN albums t ON t.id = s.target_album
+         WHERE s.photo_id = ? AND (s.target_album IS NULL OR (t.dept_id = d.id AND t.status != 'rejected'))`
       ).bind(SHARE_DEPT, id).first();
       viaShare = !!dept && await canViewDept(request, env, dept, user);
       if (!viaShare) return new Response('비밀번호가 필요합니다', { status: 403 });
