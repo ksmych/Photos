@@ -1,7 +1,7 @@
 // 사진첩 API. 공개(/api/...)와 관리(/api/manage/...)로 나뉩니다.
 import {
   json, fail, getUser, isStaff, isAdmin, hashPassword, deptToken, deptCookieName,
-  canViewDept, managesDept, timingSafeEqualHex, authIssue, SHARE_DEPT,
+  canViewDept, managesDept, timingSafeEqualHex, authIssue, SHARE_DEPT, uploadKeyOk,
 } from '../_lib/util.js';
 import { siteOf, siteOrigin, churchOrigin, sendsToSite, DEPT_MAILS } from '../_lib/sites.js';
 
@@ -35,6 +35,7 @@ export async function onRequest(context) {
     if (parts[0] === 'manage') return await manage(parts.slice(1), method, request, env, user, site);
     if (parts[0] === 'qc') return await qcApi(parts.slice(1), method, request, env);
     if (parts[0] === 'backup') return await backupApi(parts.slice(1), method, request, env);
+    if (parts[0] === 'bulk') return await bulkApi(parts.slice(1), method, request, env);
     return await publicApi(parts, method, request, env, user, site);
   } catch (err) {
     console.error(err);
@@ -431,11 +432,7 @@ async function manage(parts, method, request, env, user, site) {
     if (!title) return fail(400, '행사 이름을 적어 주세요');
     if (!(await getDept(env, deptId))) return fail(400, '부서를 골라 주세요');
     if ((!staff && !managesDept(user, deptId)) || (site && deptId !== site.dept)) return fail(403, '이 부서에는 앨범을 만들 수 없습니다');
-    const albumId = crypto.randomUUID();
-    await env.DB.prepare(
-      'INSERT INTO albums (id, dept_id, title, event_date, created_by) VALUES (?, ?, ?, ?, ?)'
-    ).bind(albumId, deptId, title, eventDate, user.email).run();
-    return json({ album: await getAlbum(env, albumId) }, 201);
+    return json({ album: await insertAlbum(env, deptId, title, eventDate, user.email) }, 201);
   }
 
   // 내가 올린 앨범 (관리자는 전체, 부서 담당은 맡은 부서 전체도)
@@ -501,31 +498,7 @@ async function manage(parts, method, request, env, user, site) {
     // 사진 한 장 올리기: 원본 + 웹용 + 썸네일
     if (action === 'photos' && method === 'POST') {
       if (!canEdit) return fail(403, '이 앨범에는 사진을 더할 수 없습니다');
-      const form = await request.formData();
-      const orig = form.get('original');
-      const web = form.get('web');
-      const thumb = form.get('thumb');
-      if (!(orig instanceof File) || !(web instanceof File) || !(thumb instanceof File)) {
-        return fail(400, '사진 파일이 빠졌습니다');
-      }
-      if (orig.size > MAX_ORIGINAL) return fail(413, '사진 한 장이 너무 큽니다 (60MB 이하)');
-      if (web.size > MAX_WEB || thumb.size > MAX_WEB) return fail(413, '변환된 사진이 너무 큽니다');
-      if (!/^image\//.test(orig.type || 'image/')) return fail(400, '사진 파일만 올릴 수 있습니다');
-
-      const photoId = crypto.randomUUID();
-      const ext = (orig.name.match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'jpg').toLowerCase();
-      const origKey = `orig/${id}/${photoId}.${ext}`;
-      await env.PHOTOS.put(origKey, orig.stream(), { httpMetadata: { contentType: orig.type || 'application/octet-stream' } });
-      await env.PHOTOS.put(`web/${id}/${photoId}.jpg`, web.stream(), { httpMetadata: { contentType: 'image/jpeg' } });
-      await env.PHOTOS.put(`thumb/${id}/${photoId}.jpg`, thumb.stream(), { httpMetadata: { contentType: 'image/jpeg' } });
-
-      const sort = Number(form.get('sort')) || 0;
-      await env.DB.prepare(
-        `INSERT INTO photos (id, album_id, orig_key, orig_name, orig_type, orig_size, web_size, thumb_size, width, height, sort)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(photoId, id, origKey, orig.name.slice(0, 200), orig.type, orig.size, web.size, thumb.size,
-        Number(form.get('width')) || null, Number(form.get('height')) || null, sort).run();
-      return json({ photo: { id: photoId } }, 201);
+      return await savePhoto(request, env, id);
     }
 
     // 부서 담당이 할 수 있는 것: 순서, 대표 사진, 교회행사에도 보이기, 내리기·다시 올리기, 이름·날짜.
@@ -837,6 +810,95 @@ async function manage(parts, method, request, env, user, site) {
   }
 
   return fail(404, '없는 주소입니다');
+}
+
+/* ───────────── 앨범 만들기, 사진 넣기 (관리 화면과 올리기 열쇠가 함께 씀) ───────────── */
+
+async function insertAlbum(env, deptId, title, eventDate, by) {
+  const albumId = crypto.randomUUID();
+  await env.DB.prepare(
+    'INSERT INTO albums (id, dept_id, title, event_date, created_by) VALUES (?, ?, ?, ?, ?)'
+  ).bind(albumId, deptId, title, eventDate, by).run();
+  return getAlbum(env, albumId);
+}
+
+// 사진 한 장: 원본 + 웹용 + 썸네일
+async function savePhoto(request, env, id) {
+  const form = await request.formData();
+  const orig = form.get('original');
+  const web = form.get('web');
+  const thumb = form.get('thumb');
+  if (!(orig instanceof File) || !(web instanceof File) || !(thumb instanceof File)) {
+    return fail(400, '사진 파일이 빠졌습니다');
+  }
+  if (orig.size > MAX_ORIGINAL) return fail(413, '사진 한 장이 너무 큽니다 (60MB 이하)');
+  if (web.size > MAX_WEB || thumb.size > MAX_WEB) return fail(413, '변환된 사진이 너무 큽니다');
+  if (!/^image\//.test(orig.type || 'image/')) return fail(400, '사진 파일만 올릴 수 있습니다');
+
+  const photoId = crypto.randomUUID();
+  const ext = (orig.name.match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'jpg').toLowerCase();
+  const origKey = `orig/${id}/${photoId}.${ext}`;
+  await env.PHOTOS.put(origKey, orig.stream(), { httpMetadata: { contentType: orig.type || 'application/octet-stream' } });
+  await env.PHOTOS.put(`web/${id}/${photoId}.jpg`, web.stream(), { httpMetadata: { contentType: 'image/jpeg' } });
+  await env.PHOTOS.put(`thumb/${id}/${photoId}.jpg`, thumb.stream(), { httpMetadata: { contentType: 'image/jpeg' } });
+
+  const sort = Number(form.get('sort')) || 0;
+  await env.DB.prepare(
+    `INSERT INTO photos (id, album_id, orig_key, orig_name, orig_type, orig_size, web_size, thumb_size, width, height, sort)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(photoId, id, origKey, orig.name.slice(0, 200), orig.type, orig.size, web.size, thumb.size,
+    Number(form.get('width')) || null, Number(form.get('height')) || null, sort).run();
+  return json({ photo: { id: photoId } }, 201);
+}
+
+/* ───────────── 올리기 열쇠 API (교회 컴퓨터의 올리기 프로그램) ─────────────
+   Authorization: Bearer <UPLOAD_KEY>. 여기 적은 네 가지만 됩니다: 앨범 목록, 앨범 만들기, 사진 넣기, 다 올렸다고 알리기.
+   지우기, 내리기, 이름 고치기, 사람과 설정은 열쇠로 할 수 없습니다. UPLOAD_KEY 가 없으면 이 길 전체가 닫힙니다. */
+
+const BY_KEY = '올리기 열쇠';
+const bulkAlbum = a => ({ id: a.id, dept_id: a.dept_id, title: a.title, event_date: a.event_date, status: a.status, count: a.count, total: a.total });
+
+async function bulkApi(parts, method, request, env) {
+  if (!(await uploadKeyOk(request, env))) return fail(401, '올리기 열쇠가 맞지 않습니다');
+  const [res, id, action] = parts;
+  if (res !== 'albums' || parts.length > 3) return fail(404, '없는 주소입니다');
+
+  // 앨범 목록
+  if (!id && method === 'GET') {
+    const { results } = await env.DB.prepare(`SELECT ${ALBUM_COLS} FROM albums a ORDER BY a.created_at DESC`).all();
+    const usage = await storageUsage(env);
+    return json({ albums: results.map(bulkAlbum), bytes: usage.bytes, free_bytes: usage.free_bytes });
+  }
+
+  // 앨범 만들기. 같은 부서에 같은 이름이 있으면 새로 만들지 않고 그 앨범을 알려 줍니다.
+  if (!id && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const deptId = String(body.dept_id || '');
+    const eventDate = String(body.event_date || '');
+    if (!DATE_RE.test(eventDate)) return fail(400, '날짜 형식이 맞지 않습니다');
+    const title = datedTitle(String(body.title || '').slice(0, 80), eventDate);
+    if (!title) return fail(400, '행사 이름을 적어 주세요');
+    if (!(await getDept(env, deptId))) return fail(400, '부서를 골라 주세요');
+    const same = await env.DB.prepare('SELECT id FROM albums WHERE dept_id = ? AND title = ? LIMIT 1').bind(deptId, title).first();
+    if (same) return json({ album: bulkAlbum(await getAlbum(env, same.id)), existed: true });
+    return json({ album: bulkAlbum(await insertAlbum(env, deptId, title, eventDate, BY_KEY)) }, 201);
+  }
+
+  if (id) {
+    const album = await getAlbum(env, id);
+    if (!album) return fail(404, '없는 앨범입니다');
+    // 이미 있는 사진의 크기만 (두 번 올리지 않으려고). 걸러진 사진도 넣어야 다시 올리지 않습니다.
+    if (!action && method === 'GET') {
+      const { results } = await env.DB.prepare('SELECT orig_size FROM photos WHERE album_id = ?').bind(id).all();
+      return json({ album: bulkAlbum(album), sizes: results.map(p => p.orig_size) });
+    }
+    if (action === 'photos' && method === 'POST') {
+      if (album.status === 'rejected') return fail(403, '내려진 앨범에는 사진을 더할 수 없습니다');
+      return savePhoto(request, env, id);
+    }
+    if (action === 'done' && method === 'POST') return json({ ok: true, triggered: await triggerQc(env) });
+  }
+  return fail(405, '올리기 열쇠로는 할 수 없는 일입니다');
 }
 
 // 이 앨범 사진의 공유와, 이 앨범 안에 넣어 보이던 다른 부서 사진의 공유를 모두 끕니다 (지울 때는 표 설정으로 저절로 지워짐)
