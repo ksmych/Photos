@@ -8,7 +8,7 @@
     $('#tree').replaceChildren();
     return;
   }
-  try { sessionStorage.setItem('depts', JSON.stringify(data.depts.map(d => ({ id: d.id, name: d.name })))); } catch { /* 저장 안 됨 */ }
+  try { sessionStorage.setItem('depts-2', JSON.stringify(data.depts.map(d => ({ id: d.id, name: d.name })))); } catch { /* 저장 안 됨 */ }
 
   renderTree();
   renderMusic();

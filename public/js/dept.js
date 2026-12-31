@@ -10,7 +10,11 @@
     try {
       data = await api(`/api/depts/${encodeURIComponent(id)}`);
     } catch (e) {
-      $('#title').textContent = '부서를 찾을 수 없습니다';
+      const none = e.status === 404;   // 없는 부서, 또는 지금은 감춘 부서
+      $('#title').textContent = none ? '지금은 없는 사진첩입니다' : '사진첩을 열지 못했습니다';
+      content.append(h('div', { class: 'notice' },
+        h('p', {}, none ? '이 부서 사진첩은 지금 쓰지 않습니다. 다른 부서 사진은 첫 화면에서 보실 수 있습니다.' : '잠시 뒤에 다시 열어 주세요.'),
+        h('a', { class: 'btn', href: '/' }, '첫 화면으로 가기')));
       return;
     }
     $('#title').textContent = data.dept.name;

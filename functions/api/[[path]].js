@@ -3,7 +3,7 @@ import {
   json, fail, getUser, isStaff, isAdmin, hashPassword, deptToken, deptCookieName,
   canViewDept, managesDept, timingSafeEqualHex, authIssue, SHARE_DEPT, uploadKeyOk,
 } from '../_lib/util.js';
-import { siteOf, siteOrigin, churchOrigin, sendsToSite, DEPT_MAILS } from '../_lib/sites.js';
+import { siteOf, siteOrigin, churchOrigin, sendsToSite, DEPT_MAILS, HIDDEN_DEPTS } from '../_lib/sites.js';
 
 const MAX_ORIGINAL = 60 * 1024 * 1024;   // 원본 한 장 최대 60MB
 const MAX_WEB = 8 * 1024 * 1024;
@@ -89,12 +89,14 @@ const ALBUM_COLS = `a.id, a.dept_id, a.title, a.event_date, a.status, a.created_
     (SELECT p.id FROM photos p WHERE p.album_id = a.id AND ${SHOWN} ORDER BY p.sort, p.created_at LIMIT 1)) AS cover`;
 // cover: 관리자가 고른 대표 사진(settings 'cover:<앨범id>'), 없거나 빠졌으면 순서상 첫 사진
 
+// 감춘 부서(HIDDEN_DEPTS)는 이 두 곳에서 빠지므로, 부서를 묻는 모든 길에서 없는 부서가 됩니다.
 async function listDepts(env) {
   const { results } = await env.DB.prepare('SELECT id, name, sort, access, pw_hash FROM depts ORDER BY sort').all();
-  return results;
+  return results.filter(d => !HIDDEN_DEPTS.includes(d.id));
 }
 
 async function getDept(env, id) {
+  if (HIDDEN_DEPTS.includes(id)) return null;
   return env.DB.prepare('SELECT id, name, access, pw_hash FROM depts WHERE id = ?').bind(id).first();
 }
 
@@ -383,6 +385,7 @@ async function publicApi(parts, method, request, env, user, site) {
     const album = await getAlbum(env, id);
     if (!album) return fail(404, '없는 앨범입니다');
     const dept = await getDept(env, album.dept_id);
+    if (!dept) return fail(404, '없는 앨범입니다');
     const staff = isStaff(user) || managesDept(user, album.dept_id);
     if (album.status === 'rejected' && !staff) return fail(404, '없는 앨범입니다');
     if (!(await canViewDept(request, env, dept, user))) {
@@ -550,7 +553,7 @@ async function manage(parts, method, request, env, user, site) {
     if (action === 'feature' && method === 'POST') {
       const dept = await getDept(env, album.dept_id);
       if (album.status === 'rejected') return fail(400, '내린 앨범은 메인에 걸 수 없습니다');
-      if (dept.access !== 'public') return fail(400, '전체 공개 부서의 앨범만 메인에 걸 수 있습니다');
+      if (dept?.access !== 'public') return fail(400, '전체 공개 부서의 앨범만 메인에 걸 수 있습니다');
       if (!album.count) return fail(400, '보이는 사진이 없는 앨범입니다');
       await env.DB.prepare('INSERT INTO featured (album_id, chosen_by) VALUES (?, ?)').bind(id, user.email).run();
       return json({ featured: await currentFeatured(env) });

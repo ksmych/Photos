@@ -61,11 +61,11 @@ async function fillNav() {
   const nav = document.getElementById('nav');
   if (!nav) return;
   let depts = null;
-  try { depts = JSON.parse(sessionStorage.getItem('depts') || 'null'); } catch { /* 저장 안 됨 */ }
+  try { depts = JSON.parse(sessionStorage.getItem('depts-2') || 'null'); } catch { /* 저장 안 됨 */ }
   if (!depts) {
     try {
       depts = (await api('/api/home')).depts.map(d => ({ id: d.id, name: d.name }));
-      try { sessionStorage.setItem('depts', JSON.stringify(depts)); } catch { /* 저장 안 됨 */ }
+      try { sessionStorage.setItem('depts-2', JSON.stringify(depts)); } catch { /* 저장 안 됨 */ }
     } catch { return; }
   }
   const here = new URLSearchParams(location.search).get('id');
