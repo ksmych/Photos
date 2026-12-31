@@ -171,10 +171,10 @@ export function timingSafeEqualHex(a, b) {
 
 const MIN_UPLOAD_KEY = 32;   // 이보다 짧은 열쇠는 없는 것으로 봅니다
 
-// Authorization: Bearer <UPLOAD_KEY>. 서버에 열쇠가 없으면 언제나 거절합니다.
+// Authorization: Bearer <DESKTOP_UPLOAD_KEY>. 서버에 열쇠가 없으면 언제나 거절합니다.
 // 두 값을 SHA-256 으로 바꾼 뒤 끝까지 견주므로, 걸린 시간으로 길이나 앞 글자를 알 수 없습니다.
 export async function uploadKeyOk(request, env) {
-  const key = (env.UPLOAD_KEY || '').trim();
+  const key = (env.DESKTOP_UPLOAD_KEY || '').trim();
   const given = (request.headers.get('authorization') || '').match(/^Bearer (.+)$/)?.[1]?.trim();
   if (key.length < MIN_UPLOAD_KEY || !given) return false;
   const sha = async t => bytesToHex(await crypto.subtle.digest('SHA-256', enc.encode(t)));

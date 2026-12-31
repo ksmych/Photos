@@ -2,5 +2,5 @@
 DEV_USER_EMAIL=admin@example.com
 ADMIN_EMAILS=admin@example.com
 SESSION_SECRET=local-dev-secret-change-me
-UPLOAD_KEY=local-upload-key-0123456789-abcdefghij
+DESKTOP_UPLOAD_KEY=local-upload-key-0123456789-abcdefghij
 QC_TOKEN=local-qc-token

@@ -852,8 +852,8 @@ async function savePhoto(request, env, id) {
 }
 
 /* ───────────── 올리기 열쇠 API (교회 컴퓨터의 올리기 프로그램) ─────────────
-   Authorization: Bearer <UPLOAD_KEY>. 여기 적은 네 가지만 됩니다: 앨범 목록, 앨범 만들기, 사진 넣기, 다 올렸다고 알리기.
-   지우기, 내리기, 이름 고치기, 사람과 설정은 열쇠로 할 수 없습니다. UPLOAD_KEY 가 없으면 이 길 전체가 닫힙니다. */
+   Authorization: Bearer <DESKTOP_UPLOAD_KEY>. 여기 적은 네 가지만 됩니다: 앨범 목록, 앨범 만들기, 사진 넣기, 다 올렸다고 알리기.
+   지우기, 내리기, 이름 고치기, 사람과 설정은 열쇠로 할 수 없습니다. DESKTOP_UPLOAD_KEY 가 없으면 이 길 전체가 닫힙니다. */
 
 const BY_KEY = '올리기 열쇠';
 const bulkAlbum = a => ({ id: a.id, dept_id: a.dept_id, title: a.title, event_date: a.event_date, status: a.status, count: a.count, total: a.total });

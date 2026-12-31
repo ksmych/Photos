@@ -12,7 +12,7 @@ GH_REPO = "ksmych/Photos"
 #   ACCESS_TEAM_DOMAIN  Cloudflare Access 팀 주소 (예: xxx.cloudflareaccess.com)
 #   ACCESS_AUD          Access 앱의 AUD 값
 #   QC_TOKEN            자동 선별용 열쇠 (GitHub Secrets 의 QC_TOKEN 과 같은 값)
-#   UPLOAD_KEY          올리기 프로그램의 열쇠 (32자 이상). 없으면 /api/bulk 는 닫힘. 앨범 목록·만들기·사진 넣기만 됨
+#   DESKTOP_UPLOAD_KEY  올리기 프로그램의 열쇠 (32자 이상). 없으면 /api/bulk 는 닫힘. 앨범 목록·만들기·사진 넣기만 됨
 #   GH_DISPATCH_TOKEN   GitHub 토큰 (이 저장소 Actions 쓰기 권한만)
 
 [[d1_databases]]
