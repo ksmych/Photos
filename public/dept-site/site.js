@@ -30,7 +30,8 @@ async function home() {
         h('div', { class: 'day' }, `${fmtDate(albumDay(a)).slice(6)} · ${a.count}장`))))))));
 }
 
-function slideshow({ album: a, photos }) {
+function slideshow({ album: a, photos: all }) {
+  const photos = stillsOf(all);
   let i = Math.max(0, photos.findIndex(p => p.id === a.cover));
   let timer = null;
   const back = h('img', { class: 'backdrop', alt: '' });
@@ -66,10 +67,8 @@ async function album() {
   const { album: a, photos } = data;
   document.title = `${plainTitle(a)} | ${document.querySelector('.k-logo span').textContent}`;
   $('#title').textContent = plainTitle(a);
-  $('#meta').textContent = `${fmtDate(albumDay(a))} · 사진 ${photos.length}장`;
-  $('#grid').append(...photos.map((p, i) =>
-    h('button', { 'aria-label': `${i + 1}번째 사진 크게 보기`, onclick: () => lightbox.open(photos, i) },
-      h('img', { src: img('thumb', p.id), alt: '', loading: 'lazy' }))));
+  $('#meta').textContent = `${fmtDate(albumDay(a))} · ${countText(photos)}`;
+  $('#grid').append(...photoButtons(photos));
 }
 
 /* 부서가 잠겨 있을 때 */

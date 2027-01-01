@@ -37,6 +37,21 @@ async function api(path, opts = {}) {
 
 const img = (kind, id) => `/img/${kind}/${encodeURIComponent(id)}`;
 
+// "사진 12장 · 동영상 2개"
+function countText(list, sep = ' · ') {
+  const v = list.filter(p => p.video).length;
+  const n = list.length - v;
+  return [n || !v ? `사진 ${n}장` : null, v ? `동영상 ${v}개` : null].filter(Boolean).join(sep);
+}
+
+// 앨범 화면의 사진 칸들. 누르면 크게 보고, 동영상(▶ 표시)은 재생됩니다
+const photoButtons = photos => photos.map((p, i) =>
+  h('button', { class: p.video ? 'video' : null, 'aria-label': p.video ? `${i + 1}번째 동영상 재생하기` : `${i + 1}번째 사진 크게 보기`, onclick: () => lightbox.open(photos, i) },
+    h('img', { src: img('thumb', p.id), alt: '', loading: 'lazy' })));
+
+// 저절로 넘어가는 슬라이드쇼에는 사진만 씁니다. 동영상뿐인 앨범이면 그 장면을 씁니다
+const stillsOf = photos => (photos.some(p => !p.video) ? photos.filter(p => !p.video) : photos);
+
 function fmtDate(d) {
   if (!d) return '';
   const [y, m, day] = d.slice(0, 10).split('-');
@@ -80,25 +95,39 @@ const lightbox = (() => {
   let photos = [];
   let idx = 0;
   let root;
+  let sx = null;
+  const oops = h('p', { class: 'lb-oops', hidden: true }, '이 기기에서는 재생할 수 없는 동영상입니다. 다른 휴대폰이나 컴퓨터에서 열어 보세요.');
+  const video = h('video', { controls: true, playsinline: true, preload: 'metadata', hidden: true });
+  video.addEventListener('error', () => { if (video.hasAttribute('src')) { video.hidden = true; oops.hidden = false; } });
+
+  // 넘기거나 닫으면 소리가 남지 않게 멈추고, 받던 것도 그만 받습니다
+  function stopVideo() {
+    oops.hidden = true;
+    video.hidden = true;
+    if (!video.hasAttribute('src')) return;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
 
   function build() {
     root = h('div', { class: 'lightbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': '사진 크게 보기' },
       h('div', { class: 'lb-top' },
         h('span', { id: 'lb-count' }),
         h('button', { class: 'btn small close', onclick: close }, '닫기 ✕')),
-      h('div', { class: 'lb-img' }, h('img', { id: 'lb-img', alt: '' })),
+      h('div', { class: 'lb-img' }, h('img', { id: 'lb-img', alt: '' }), video, oops),
       h('div', { class: 'lb-bottom' },
         h('button', { class: 'btn', onclick: () => go(-1) }, '◀ 이전'),
         h('button', { class: 'btn', onclick: () => go(1) }, '다음 ▶')));
     document.body.append(root);
-    let sx = 0;
-    root.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    root.addEventListener('touchstart', e => { sx = e.target === video ? null : e.touches[0].clientX; }, { passive: true });
     root.addEventListener('touchend', e => {
+      if (sx == null) return;   // 동영상 위에서는 재생 막대를 끄는 손짓
       const dx = e.changedTouches[0].clientX - sx;
       if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
     });
     document.addEventListener('keydown', e => {
-      if (!root.classList.contains('open')) return;
+      if (!root.classList.contains('open') || (e.target === video && e.key !== 'Escape')) return;
       if (e.key === 'ArrowLeft') go(-1);
       if (e.key === 'ArrowRight') go(1);
       if (e.key === 'Escape') close();
@@ -106,7 +135,17 @@ const lightbox = (() => {
   }
 
   function show() {
-    root.querySelector('#lb-img').src = img('web', photos[idx].id);
+    const p = photos[idx];
+    const pic = root.querySelector('#lb-img');
+    stopVideo();
+    pic.hidden = !!p.video;
+    if (p.video) {
+      pic.removeAttribute('src');
+      video.poster = img('web', p.id);
+      video.src = img('video', p.id);
+      video.hidden = false;
+      video.play().catch(() => { /* 저절로 재생이 막힌 기기: ▶ 를 누르면 됨 */ });
+    } else pic.src = img('web', p.id);
     root.querySelector('#lb-count').textContent = `${idx + 1} / ${photos.length}`;
     const next = photos[(idx + 1) % photos.length];
     if (next) new Image().src = img('web', next.id);
@@ -120,6 +159,7 @@ const lightbox = (() => {
     show();
   }
   function close() {
+    stopVideo();
     root.classList.remove('open');
     document.body.style.overflow = '';
   }

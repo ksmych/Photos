@@ -87,12 +87,12 @@
     };
     let coverPick = a.cover_pick || null;
     const thumbs = h('div', { class: 'thumbs' }, photos.map(p => {
-      const label = h('div', { class: 'qc' });
+      const label = h('div', { class: p.video ? 'qc is-video' : 'qc' });
       const pic = h('img', { src: img('thumb', p.id), alt: '', loading: 'lazy', draggable: 'false' });
       const t = h('div', { class: 't', 'data-id': p.id }, pic, label,
         BY_DEPT ? null : h('button', { class: 'del', title: '사진 지우기', onclick: async e => {
           e.stopPropagation();
-          if (!confirm('이 사진을 완전히 지울까요? 원본도 함께 지워집니다.')) return;
+          if (!confirm(`이 ${p.video ? '동영상' : '사진'}을 완전히 지울까요? 원본도 함께 지워집니다.`)) return;
           await api(`/api/manage/photos/${p.id}`, { method: 'DELETE' });
           photos.splice(photos.indexOf(p), 1);
           t.remove();
@@ -111,7 +111,7 @@
           const days = 7 - Math.floor((Date.now() - Date.parse(p.qc_done_at.replace(' ', 'T') + 'Z')) / 86400000);
           left = ` · ${Math.max(days, 0)}일 뒤 삭제`;
         }
-        label.textContent = p.hidden ? `빠짐${why ? ' · ' + why : ''}${left}` : (p.qc_status === 'pending' ? '검사 중' : p.shared ? '교회행사에도 보임' : '');
+        label.textContent = p.hidden ? `${p.video ? '▶ 동영상 · ' : ''}빠짐${why ? ' · ' + why : ''}${left}` : p.video ? `▶ 동영상${p.shared ? ' · 교회행사에도 보임' : ''}` : (p.qc_status === 'pending' ? '검사 중' : p.shared ? '교회행사에도 보임' : '');
       };
       p.paint = paint;
       // 누르면 보이기/빼기 전환
@@ -223,7 +223,7 @@
     const panel = h('div', { class: 'panel', id: `album-${a.id}` },
       h('h3', {}, a.title, ' ', h('span', { class: `badge ${a.status}` }, STATUS[a.status]),
         featured && featured.album.id === a.id ? h('span', { class: 'badge approved', style: 'margin-left:0.3rem' }, '★ 지금 메인') : null),
-      h('div', { class: 'meta' }, [deptName(a.dept_id), a.event_date && fmtDate(a.event_date), `사진 ${photos.length}장`, `올린 사람 ${a.created_by}`].filter(Boolean).join(' · ')),
+      h('div', { class: 'meta' }, [deptName(a.dept_id), a.event_date && fmtDate(a.event_date), countText(photos), `올린 사람 ${a.created_by}`].filter(Boolean).join(' · ')),
       summary,
       thumbs,
       shareBox,
@@ -295,7 +295,7 @@
   // 고르기 창: 전체 공개 부서의 보이는 사진만 앨범별로 보여 주고, 누른 한 장을 대문 배너로 겁니다
   function openHeroPicker() {
     const groups = albumsNow.filter(a => a.status !== 'rejected' && deptPublic(a.dept_id))
-      .map(a => [a, (a.photos || []).filter(p => !p.hidden && p.qc_status === 'done')])
+      .map(a => [a, (a.photos || []).filter(p => !p.hidden && !p.video && p.qc_status === 'done')])
       .filter(([, list]) => list.length);
     const close = () => dialog.close();
     const choose = async id => { if (await pickHero(id)) { close(); heroPanel.scrollIntoView({ block: 'center' }); } };
@@ -347,7 +347,7 @@
       if (picked.size && !confirm(open ? `고른 ${picked.size}장을 ${where} 보이게 할까요?` : `고른 ${picked.size}장은 로그인하지 않은 사람도, 인터넷에서 누구나 볼 수 있게 됩니다.\n아이들 얼굴이 나온 사진이면 보여도 괜찮은지 한 번 더 확인해 주세요.\n\n${where} 보이게 할까요?`)) return;
       if (await save([...picked], target())) dialog.close();
     } });
-    const cells = list.map((p, i) => h('button', { type: 'button', 'aria-label': `${i + 1}번째 사진`, onclick: () => {
+    const cells = list.map((p, i) => h('button', { type: 'button', class: p.video ? 'video' : null, 'aria-label': `${i + 1}번째 ${p.video ? '동영상' : '사진'}`, onclick: () => {
       if (!picked.delete(p.id)) picked.add(p.id);
       paint();
     } }, h('img', { src: img('thumb', p.id), alt: '', loading: 'lazy' })));

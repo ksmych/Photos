@@ -149,6 +149,8 @@ main.home { max-width: 1400px; }
 .photo-grid button { border: none; padding: 0; background: #ddd; border-radius: 6px; overflow: hidden; cursor: zoom-in; aspect-ratio: 1; }
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s; }
 .photo-grid button:hover img { transform: scale(1.03); }
+.photo-grid button.video, .picker-grid button.video { position: relative; }
+.photo-grid button.video::before, .picker-grid button.video::before { content: '▶\FE0E'; position: absolute; top: 50%; left: 50%; width: 3.2rem; height: 3.2rem; margin: -1.6rem 0 0 -1.6rem; padding-left: 0.25rem; box-sizing: border-box; border-radius: 50%; background: rgba(0,0,0,0.65); color: #fff; font-size: 1.5rem; line-height: 3.2rem; text-align: center; pointer-events: none; }
 
 /* 크게 보기 */
 .lightbox { position: fixed; inset: 0; background: #000; z-index: 50; display: none; flex-direction: column; }
@@ -156,12 +158,16 @@ main.home { max-width: 1400px; }
 .lightbox .lb-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; color: #fff; }
 .lightbox .lb-img { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
 .lightbox .lb-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.lightbox .lb-img video { width: 100%; height: 100%; object-fit: contain; }
+.lightbox .lb-img [hidden] { display: none; }
+.lightbox .lb-oops { color: #fff; padding: 1.5rem; text-align: center; font-size: 1.1rem; }
 .lightbox .lb-bottom { display: flex; gap: 10px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
 .lightbox .lb-bottom .btn { flex: 1; background: #333; border-color: #333; }
 .lightbox .btn.close { background: #fff; color: #000; border-color: #fff; }
 
 /* 안내/상태 */
 .notice { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 1.2rem; text-align: center; color: var(--muted); }
+.video-note { padding: 0.6rem 0.8rem; border-radius: 8px; background: #fff4d6; font-weight: 700; }
 .error { color: var(--accent); font-weight: 700; margin: 0.6rem 0; }
 .badge { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 0.1rem 0.6rem; border-radius: 999px; background: #eee; }
 .badge.pending { background: #fff1d6; color: var(--warn); }
@@ -240,6 +246,7 @@ main.home { max-width: 1400px; }
 .ways input { width: 22px; height: 22px; margin-top: 0.15rem; flex-shrink: 0; accent-color: var(--ok); }
 .ways select { font: inherit; width: 100%; min-height: 48px; margin-top: 0.6rem; padding: 0.4rem 0.6rem; border: 2px solid var(--line); border-radius: 10px; background: #fff; }
 .picker-foot .btn:disabled { background: #999; border-color: #999; cursor: default; }
+.thumbs .qc.is-video { color: var(--primary); }
 .thumbs .t.shared .qc { color: var(--ok); }
 .share-picker .picker-grid { margin-top: 0.8rem; }
 .share-picker .picker-grid button { position: relative; }
