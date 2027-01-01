@@ -8,6 +8,9 @@
  *
  * 새 버전을 붙여 넣을 때: DRIVE_URL 은 한 번 맞게 실행되면 기억해 두므로 다시 넣지 않아도 됩니다.
  *
+ * 40MB 가 넘는 동영상은 나눠서 옮깁니다. 실행 기록에 "Drive API has not been used" 라고 나오면
+ * 왼쪽 "서비스 +" 에서 Google Drive API 를 추가하고 다시 실행하면 됩니다.
+ *
  * 처음 한 번:
  *   1. 아래 DRIVE_URL 에 공유 드라이브 주소를 붙여 넣고 저장합니다.
  *   2. 위쪽 함수 고르는 칸에서 setup 을 고르고 ▶실행 → 권한 허락.
@@ -21,7 +24,9 @@ const DRIVE_URL = '여기에_공유_드라이브_주소를_붙여_넣으세요';
 const SITE_URL = 'https://photos-4kq.pages.dev';
 
 const MAX_RUN_MS = 4.5 * 60 * 1000;          // Apps Script 한 번 실행은 6분까지라 4분 30초에서 멈춤
-const MAX_FETCH_BYTES = 49 * 1024 * 1024;    // 구글이 한 번에 받을 수 있는 크기(50MB) 아래만
+const MAX_FETCH_BYTES = 40 * 1024 * 1024;    // 이보다 크면 나눠서 옮김 (구글은 한 번에 50MB 까지만 받음)
+const CHUNK_BYTES = 24 * 1024 * 1024;        // 한 조각 크기 (256KB 의 배수여야 함)
+const BIG_START_MS = 2 * 60 * 1000;          // 큰 파일은 오래 걸려서, 실행 2분 안에만 새로 시작하고 나머지는 다음 시간에
 
 function setup() {
   const props = PropertiesService.getScriptProperties();
@@ -57,18 +62,26 @@ function run_() {
   const root = driveFolder_();
   tidyYears_(root);
   let saved = 0;
+  const later = {};   // 이번에 못 옮긴 큰 파일 (다음 시간에 다시)
 
   while (Date.now() - start < MAX_RUN_MS) {
-    const res = api_('get', '/api/backup/pending?limit=20');
-    const photos = res.photos || [];
+    const res = api_('get', '/api/backup/pending?limit=200&big=1');
+    const photos = (res.photos || []).filter(p => !later[p.id]);
     if (!photos.length) break;
 
     for (const p of photos) {
       if (Date.now() - start > MAX_RUN_MS) break;
       let fileId;
       if (p.orig_size && p.orig_size > MAX_FETCH_BYTES) {
-        Logger.log('너무 커서 건너뜀 (관리 화면 "원본 받기"로 직접 보관): ' + p.album_title + ' / ' + p.orig_name);
-        fileId = 'too-big';
+        if (Date.now() - start > BIG_START_MS) { later[p.id] = true; continue; }
+        try {
+          fileId = copyBig_(p, albumFolder_(root, p));
+          saved++;
+        } catch (e) {   // 한 파일이 안 돼도 나머지 사진은 계속 넣음
+          Logger.log('큰 파일을 아직 못 넣었습니다 (다음 시간에 다시): ' + p.album_title + ' / ' + p.orig_name + ' / ' + e.message);
+          later[p.id] = true;
+          continue;
+        }
       } else {
         const r = UrlFetchApp.fetch(SITE_URL + '/api/backup/photos/' + encodeURIComponent(p.id) + '/orig', {
           headers: { Authorization: 'Bearer ' + token_() },
@@ -79,9 +92,7 @@ function run_() {
         } else if (r.getResponseCode() !== 200) {
           throw new Error('원본을 받지 못했습니다 (' + r.getResponseCode() + '): ' + p.id);
         } else {
-          const deptFolder = folder_(root, 'dept:' + p.dept_id, p.dept_name);
-          const yearFolder = folder_(deptFolder, 'year:' + p.dept_id + ':' + year_(p), year_(p));
-          const albumFolder = folder_(yearFolder, 'album:' + p.album_id, p.album_title);
+          const albumFolder = albumFolder_(root, p);
           const blob = r.getBlob().setName(p.orig_name || (p.id + '.jpg'));
           const file = albumFolder.createFile(blob);
           file.setDescription('사진첩 사진 ' + p.id);
@@ -93,6 +104,52 @@ function run_() {
     }
   }
   Logger.log('이번에 넣은 사진: ' + saved + '장');
+}
+
+// 부서 › 연도 › 행사 폴더
+function albumFolder_(root, p) {
+  const deptFolder = folder_(root, 'dept:' + p.dept_id, p.dept_name);
+  const yearFolder = folder_(deptFolder, 'year:' + p.dept_id + ':' + year_(p), year_(p));
+  return folder_(yearFolder, 'album:' + p.album_id, p.album_title);
+}
+
+// 큰 파일(동영상)을 24MB 씩 사진첩에서 받아 드라이브로 이어 보냅니다. 끝까지 가야 드라이브에 파일이 생기므로, 중간에 멈춰도 깨진 파일은 남지 않습니다.
+function copyBig_(p, folder) {
+  const size = p.orig_size;
+  const type = p.orig_type || 'application/octet-stream';
+  const open = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,size', {
+    method: 'post',
+    contentType: 'application/json; charset=UTF-8',
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': type, 'X-Upload-Content-Length': String(size) },
+    payload: JSON.stringify({ name: p.orig_name || p.id, parents: [folder.getId()], description: '사진첩 동영상 ' + p.id }),
+    muteHttpExceptions: true,
+  });
+  if (open.getResponseCode() !== 200) throw new Error('드라이브가 받지 않음 ' + open.getResponseCode() + ': ' + open.getContentText().slice(0, 300));
+  const headers = open.getHeaders();
+  const to = headers.Location || headers.location;
+
+  for (let from = 0; from < size; from += CHUNK_BYTES) {
+    const end = Math.min(from + CHUNK_BYTES, size) - 1;
+    const part = UrlFetchApp.fetch(SITE_URL + '/api/backup/photos/' + encodeURIComponent(p.id) + '/orig', {
+      headers: { Authorization: 'Bearer ' + token_(), Range: 'bytes=' + from + '-' + end },
+      muteHttpExceptions: true,
+    });
+    const bytes = part.getResponseCode() === 206 ? part.getContent() : [];
+    if (bytes.length !== end - from + 1) throw new Error('원본 조각을 받지 못함 ' + part.getResponseCode());
+    const sent = UrlFetchApp.fetch(to, {
+      method: 'put',
+      contentType: type,
+      headers: { 'Content-Range': 'bytes ' + from + '-' + end + '/' + size },
+      payload: bytes,
+      followRedirects: false,   // 308 은 "이어서 보내세요" 라는 뜻
+      muteHttpExceptions: true,
+    });
+    const code = sent.getResponseCode();
+    const last = end === size - 1;
+    if (last && (code === 200 || code === 201)) return JSON.parse(sent.getContentText()).id;
+    const got = sent.getHeaders();
+    if (last || code !== 308 || (got.Range || got.range) !== 'bytes=0-' + end) throw new Error('드라이브에 보내다 멈춤 ' + code + ': ' + sent.getContentText().slice(0, 300));
+  }
 }
 
 // 폴더를 한 번 만들면 번호를 기억해 두고, 사진첩에서 이름이 바뀌면 드라이브 폴더 이름도 따라 바꿉니다.

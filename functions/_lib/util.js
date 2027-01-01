@@ -120,6 +120,16 @@ export const managesDept = (u, deptId) => !!u && (u.role === 'admin' || (u.manag
 // 다른 부서에서 고른 사진(shares 표)이 함께 보이는 부서
 export const SHARE_DEPT = 'church-events';
 
+// 나눠 받기(Range: bytes=시작-끝). 없으면 null, 파일 밖이면 { bad: true }, 맞으면 { offset, length, header(content-range 값) }
+export function readRange(request, size) {
+  const m = (request.headers.get('range') || '').match(/^bytes=(\d*)-(\d*)$/);
+  if (!m || (!m[1] && !m[2])) return null;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start > end) return { bad: true, header: `bytes */${size}` };
+  return { offset: start, length: end - start + 1, header: `bytes ${start}-${end}/${size}` };
+}
+
 /* ── 부서 비밀번호 ── */
 
 export async function hashPassword(password, saltHex) {
