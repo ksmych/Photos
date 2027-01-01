@@ -1,7 +1,7 @@
 // 사진 파일 내보내기: /img/thumb/<id>, /img/web/<id>, /img/orig/<id>
 // 동영상은 /img/video/<id> 로 재생하고, 화면용·목록용은 동영상의 한 장면입니다. 동영상을 볼 수 있는 사람은 화면용 사진과 같습니다.
 // 원본은 관리자와 그 부서 담당만, 나머지는 승인된 앨범 + 부서 공개 여부에 따라. 교회행사에도 보이기로 고른 사진은 교회행사 공개 여부로도 봅니다.
-import { getUser, isStaff, managesDept, canViewDept, SHARE_DEPT } from '../_lib/util.js';
+import { getUser, isStaff, managesDept, canViewDept, readRange, SHARE_DEPT } from '../_lib/util.js';
 import { siteOf } from '../_lib/sites.js';
 
 export async function onRequestGet({ request, env, params }) {
@@ -62,15 +62,9 @@ export async function onRequestGet({ request, env, params }) {
 // 동영상 보내기. 아이폰은 나눠 받기(Range)가 되어야만 재생하고, 앞뒤로 넘겨 볼 때도 필요합니다.
 async function sendVideo(request, env, photo, viaShare) {
   const size = photo.orig_size;
-  const m = (request.headers.get('range') || '').match(/^bytes=(\d*)-(\d*)$/);
-  let range = null;
-  if (m && (m[1] || m[2])) {
-    const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
-    const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
-    if (start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
-    range = { offset: start, length: end - start + 1 };
-  }
-  const obj = await env.PHOTOS.get(photo.orig_key, range ? { range } : undefined);
+  const range = readRange(request, size);
+  if (range?.bad) return new Response(null, { status: 416, headers: { 'content-range': range.header } });
+  const obj = await env.PHOTOS.get(photo.orig_key, range ? { range: { offset: range.offset, length: range.length } } : undefined);
   if (!obj) return new Response('Not found', { status: 404 });
   const isPublic = photo.status !== 'rejected' && !photo.hidden && photo.access === 'public';
   const headers = new Headers({
@@ -82,6 +76,6 @@ async function sendVideo(request, env, photo, viaShare) {
     'cache-control': viaShare ? 'private, no-cache' : isPublic ? 'public, max-age=86400' : 'private, max-age=3600',
     'content-length': String(range ? range.length : size),
   });
-  if (range) headers.set('content-range', `bytes ${range.offset}-${range.offset + range.length - 1}/${size}`);
+  if (range) headers.set('content-range', range.header);
   return new Response(obj.body, { status: range ? 206 : 200, headers });
 }

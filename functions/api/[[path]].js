@@ -1,7 +1,7 @@
 // 사진첩 API. 공개(/api/...)와 관리(/api/manage/...)로 나뉩니다.
 import {
   json, fail, getUser, isStaff, isAdmin, hashPassword, deptToken, deptCookieName,
-  canViewDept, managesDept, timingSafeEqualHex, authIssue, SHARE_DEPT, uploadKeyOk,
+  canViewDept, managesDept, timingSafeEqualHex, authIssue, SHARE_DEPT, uploadKeyOk, readRange,
 } from '../_lib/util.js';
 import { siteOf, siteOrigin, churchOrigin, sendsToSite, DEPT_MAILS, HIDDEN_DEPTS } from '../_lib/sites.js';
 
@@ -1112,30 +1112,40 @@ async function backupApi(parts, method, request, env) {
   const [res, id, action] = parts;
 
   if (res === 'pending' && method === 'GET') {
-    const limit = Math.min(Math.max(parseInt(new URL(request.url).searchParams.get('limit'), 10) || 50, 1), 200);
+    const q = new URL(request.url).searchParams;
+    // 예전 Apps Script 는 49MB 넘는 파일을 'too-big' 으로 적고 건너뛰었습니다. 나눠 받을 줄 아는 새 것(big=1)에는 그것도 다시 알려 줍니다.
+    const todo = q.get('big') === '1' ? "(b.photo_id IS NULL OR b.drive_file_id = 'too-big')" : 'b.photo_id IS NULL';
+    const limit = Math.min(Math.max(parseInt(q.get('limit'), 10) || 50, 1), 200);
     const { results } = await env.DB.prepare(
       `SELECT p.id, p.orig_name, p.orig_type, p.orig_size, p.sort,
          a.id AS album_id, a.title AS album_title, a.event_date,
          d.id AS dept_id, d.name AS dept_name, d.sort AS dept_sort
        FROM photos p JOIN albums a ON a.id = p.album_id JOIN depts d ON d.id = a.dept_id
        LEFT JOIN backups b ON b.photo_id = p.id
-       WHERE b.photo_id IS NULL AND ${KEEP}
+       WHERE ${todo} AND ${KEEP}
        ORDER BY a.event_date, a.created_at, p.sort, p.created_at
        LIMIT ?`
     ).bind(limit).all();
     const left = await env.DB.prepare(
       `SELECT COUNT(*) AS n FROM photos p JOIN albums a ON a.id = p.album_id
        LEFT JOIN backups b ON b.photo_id = p.id
-       WHERE b.photo_id IS NULL AND ${KEEP}`
+       WHERE ${todo} AND ${KEEP}`
     ).first();
     return json({ photos: results, remaining: left.n });
   }
 
   if (res === 'photos' && id && action === 'orig' && method === 'GET') {
-    const photo = await env.DB.prepare('SELECT orig_key, orig_type FROM photos WHERE id = ?').bind(id).first();
+    const photo = await env.DB.prepare('SELECT orig_key, orig_type, orig_size FROM photos WHERE id = ?').bind(id).first();
     if (!photo) return fail(404, 'not found');
-    const obj = await env.PHOTOS.get(photo.orig_key);
+    // 큰 동영상은 나눠 받아 갑니다 (Apps Script 는 한 번에 50MB 까지만 받음)
+    const range = photo.orig_size ? readRange(request, photo.orig_size) : null;
+    if (range?.bad) return new Response(null, { status: 416, headers: { 'content-range': range.header } });
+    const obj = await env.PHOTOS.get(photo.orig_key, range ? { range: { offset: range.offset, length: range.length } } : undefined);
     if (!obj) return fail(404, 'not found');
+    if (range) {
+      return new Response(obj.body, { status: 206, headers: {
+        'content-type': photo.orig_type || 'application/octet-stream', 'cache-control': 'no-store', 'content-range': range.header } });
+    }
     return new Response(obj.body, {
       headers: { 'content-type': photo.orig_type || 'application/octet-stream', 'cache-control': 'no-store' },
     });
