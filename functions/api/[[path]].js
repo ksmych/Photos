@@ -7,6 +7,10 @@ import { siteOf, siteOrigin, churchOrigin, sendsToSite, DEPT_MAILS, HIDDEN_DEPTS
 
 const MAX_ORIGINAL = 60 * 1024 * 1024;   // 원본 한 장 최대 60MB
 const MAX_WEB = 8 * 1024 * 1024;
+const VIDEO_PART = 10 * 1024 * 1024;       // 동영상은 10MB 씩 나눠 받습니다 (Cloudflare 무료는 한 번에 100MB 까지만 받음)
+const VIDEO_PARTS = 10;                     // 그래서 한 개 최대 100MB. 화면의 안내 글은 public/js/upload.js 의 VIDEO_MAX
+const VIDEO_TYPES = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp' };
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const REJECT_KEEP_DAYS = 7;   // 자동으로 걸러진 사진을 되살릴 수 있는 기간
 const FREE_BYTES = 10 * 1024 ** 3;          // R2 무료 10GB
@@ -65,6 +69,8 @@ async function siteAllows(parts, method, request, env, user, site) {
 
 // 사이트에 보이는 사진: 선별이 끝났고 빠지지 않은 사진
 const SHOWN = "p.hidden = 0 AND p.qc_status = 'done'";
+// 동영상도 photos 표에 들어갑니다. web/, thumb/ 에는 동영상의 한 장면이 있어 사진과 똑같이 다루고, orig/ 에 동영상이 있습니다.
+const IS_VIDEO = "(COALESCE(p.orig_type, '') LIKE 'video/%')";
 // 사이트에 보이는 앨범: 내리지 않은 앨범 (approved 는 예전 값, pending 과 같음)
 const VISIBLE = "a.status IN ('pending', 'approved')";
 
@@ -86,8 +92,8 @@ const ALBUM_COLS = `a.id, a.dept_id, a.title, a.event_date, a.status, a.created_
   (SELECT value FROM settings WHERE key = 'cover:' || a.id) AS cover_pick,
   COALESCE(
     (SELECT p.id FROM photos p JOIN settings s ON s.key = 'cover:' || a.id AND s.value = p.id WHERE p.album_id = a.id AND ${SHOWN}),
-    (SELECT p.id FROM photos p WHERE p.album_id = a.id AND ${SHOWN} ORDER BY p.sort, p.created_at LIMIT 1)) AS cover`;
-// cover: 관리자가 고른 대표 사진(settings 'cover:<앨범id>'), 없거나 빠졌으면 순서상 첫 사진
+    (SELECT p.id FROM photos p WHERE p.album_id = a.id AND ${SHOWN} ORDER BY ${IS_VIDEO}, p.sort, p.created_at LIMIT 1)) AS cover`;
+// cover: 관리자가 고른 대표 사진(settings 'cover:<앨범id>'), 없거나 빠졌으면 순서상 첫 사진 (사진이 없으면 동영상 장면)
 
 // 감춘 부서(HIDDEN_DEPTS)는 이 두 곳에서 빠지므로, 부서를 묻는 모든 길에서 없는 부서가 됩니다.
 async function listDepts(env) {
@@ -106,7 +112,7 @@ async function getAlbum(env, id) {
 
 async function albumPhotos(env, albumId, { all = false } = {}) {
   const { results } = await env.DB.prepare(
-    `SELECT id, width, height, orig_name, orig_size, qc_status, qc_flags, qc_score, qc_done_at, hidden, hidden_by
+    `SELECT id, width, height, orig_name, orig_size, qc_status, qc_flags, qc_score, qc_done_at, hidden, hidden_by, ${IS_VIDEO} AS video
      FROM photos p WHERE album_id = ? ${all ? '' : 'AND ' + SHOWN} ORDER BY sort, created_at`
   ).bind(albumId).all();
   return results.map(p => ({ ...p, qc_flags: p.qc_flags ? JSON.parse(p.qc_flags) : [] }));
@@ -122,7 +128,7 @@ async function sharedAlbums(env, albumId = null) {
   const mine = `FROM photos p JOIN shares s ON s.photo_id = p.id WHERE s.target_album IS NULL AND p.album_id = a.id AND ${SHOWN}`;
   const { results } = await env.DB.prepare(
     `SELECT a.id, a.title, a.event_date, a.created_at, (SELECT COUNT(*) ${mine}) AS count,
-       (SELECT p.id ${mine} ORDER BY EXISTS (SELECT 1 FROM settings c WHERE c.key = 'cover:' || p.album_id AND c.value = p.id) DESC, p.sort, p.created_at LIMIT 1) AS cover
+       (SELECT p.id ${mine} ORDER BY EXISTS (SELECT 1 FROM settings c WHERE c.key = 'cover:' || p.album_id AND c.value = p.id) DESC, ${IS_VIDEO}, p.sort, p.created_at LIMIT 1) AS cover
      FROM albums a WHERE ${VISIBLE} AND a.dept_id != ?1 AND (?2 IS NULL OR a.id = ?2)
        AND a.id IN (SELECT p.album_id FROM shares s JOIN photos p ON p.id = s.photo_id)`
   ).bind(SHARE_DEPT, albumId).all();
@@ -131,7 +137,7 @@ async function sharedAlbums(env, albumId = null) {
 
 async function sharedPhotos(env, albumId) {
   const { results } = await env.DB.prepare(
-    `SELECT p.id, p.width, p.height FROM photos p JOIN shares s ON s.photo_id = p.id
+    `SELECT p.id, p.width, p.height, ${IS_VIDEO} AS video FROM photos p JOIN shares s ON s.photo_id = p.id
      WHERE s.target_album IS NULL AND p.album_id = ? AND ${SHOWN} ORDER BY p.sort, p.created_at`
   ).bind(albumId).all();
   return results;
@@ -143,7 +149,7 @@ const GUESTS = `FROM shares s JOIN photos p ON p.id = s.photo_id JOIN albums a O
 
 async function guestPhotos(env, albumId) {
   const { results } = await env.DB.prepare(
-    `SELECT p.id, p.width, p.height ${GUESTS} = ? ORDER BY a.event_date, a.created_at, a.id, p.sort, p.created_at`
+    `SELECT p.id, p.width, p.height, ${IS_VIDEO} AS video ${GUESTS} = ? ORDER BY a.event_date, a.created_at, a.id, p.sort, p.created_at`
   ).bind(albumId).all();
   return results;
 }
@@ -504,6 +510,12 @@ async function manage(parts, method, request, env, user, site) {
       return await savePhoto(request, env, id);
     }
 
+    // 동영상 올리기: 시작 → 조각들 → 마침
+    if (action === 'videos' && parts.length > 2 && ['POST', 'PUT'].includes(method)) {
+      if (!canEdit) return fail(403, '이 앨범에는 동영상을 더할 수 없습니다');
+      return await saveVideo(parts.slice(3), method, request, env, id);
+    }
+
     // 부서 담당이 할 수 있는 것: 순서, 대표 사진, 교회행사에도 보이기, 내리기·다시 올리기, 이름·날짜.
     // 메인에 걸기, 부서 옮기기, 완전히 지우기는 관리자만.
     const byManager = manager && (['order', 'cover', 'share', 'restore', 'reject'].includes(action) || (!action && method === 'PATCH'));
@@ -854,6 +866,59 @@ async function savePhoto(request, env, id) {
   return json({ photo: { id: photoId } }, 201);
 }
 
+// 동영상 한 개 (100MB 까지). 나눠 받아 R2 에서 한 파일로 합칩니다. 마치지 못한 조각은 R2 가 7일 뒤 스스로 지웁니다.
+//   POST videos                       { name }             → { id, ext, upload, part_size }
+//   PUT  videos/<id>/<번호>?ext=&upload=  조각             → { part }
+//   POST videos/<id>/done?ext=&upload=   한 장면(web, thumb), 이름, 조각 목록 → 사진 표에 적음
+async function saveVideo([vid, step], method, request, env, albumId) {
+  if (!vid && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const ext = (String(body.name || '').match(/\.([a-z0-9]{2,5})$/i)?.[1] || '').toLowerCase();
+    if (!Object.hasOwn(VIDEO_TYPES, ext)) return fail(400, '사진첩에서 볼 수 없는 동영상 형식입니다. MP4 로 바꿔서 올려 주세요');
+    const id = crypto.randomUUID();
+    const up = await env.PHOTOS.createMultipartUpload(`orig/${albumId}/${id}.${ext}`, { httpMetadata: { contentType: VIDEO_TYPES[ext] } });
+    return json({ id, ext, upload: up.uploadId, part_size: VIDEO_PART }, 201);
+  }
+
+  const q = new URL(request.url).searchParams;
+  const ext = q.get('ext') || '';
+  const upload = q.get('upload') || '';
+  if (!UUID_RE.test(vid || '') || !Object.hasOwn(VIDEO_TYPES, ext) || !upload) return fail(400, '동영상 정보가 맞지 않습니다');
+  const key = `orig/${albumId}/${vid}.${ext}`;
+
+  if (method === 'PUT') {
+    const n = Number(step);
+    const size = Number(request.headers.get('content-length'));
+    if (!Number.isInteger(n) || n < 1) return fail(400, '동영상 정보가 맞지 않습니다');
+    if (n > VIDEO_PARTS || size > VIDEO_PART) return fail(413, '동영상은 한 개에 100MB 까지 올릴 수 있습니다');
+    if (!size || !request.body) return fail(400, '동영상 내용이 비어 있습니다');
+    return json({ part: await env.PHOTOS.resumeMultipartUpload(key, upload).uploadPart(n, request.body) });
+  }
+
+  if (step !== 'done') return fail(404, '없는 주소입니다');
+  const row = await env.DB.prepare('SELECT id FROM photos WHERE id = ?').bind(vid).first();
+  if (row) return json({ photo: { id: vid } });   // 답을 못 받아 다시 보낸 때
+  const form = await request.formData();
+  const web = form.get('web');
+  const thumb = form.get('thumb');
+  if (!(web instanceof File) || !(thumb instanceof File)) return fail(400, '동영상 장면 그림이 빠졌습니다');
+  if (web.size > MAX_WEB || thumb.size > MAX_WEB) return fail(413, '동영상 장면 그림이 너무 큽니다');
+  let obj = await env.PHOTOS.head(key);   // 합치기까지 되고 적지 못한 때
+  if (!obj) {
+    const list = JSON.parse(String(form.get('parts') || '[]'));
+    obj = await env.PHOTOS.resumeMultipartUpload(key, upload).complete(list);
+  }
+  await env.PHOTOS.put(`web/${albumId}/${vid}.jpg`, web.stream(), { httpMetadata: { contentType: 'image/jpeg' } });
+  await env.PHOTOS.put(`thumb/${albumId}/${vid}.jpg`, thumb.stream(), { httpMetadata: { contentType: 'image/jpeg' } });
+  // 자동 선별(흔들림 등)은 사진만 하므로 동영상은 바로 보입니다
+  await env.DB.prepare(
+    `INSERT INTO photos (id, album_id, orig_key, orig_name, orig_type, orig_size, web_size, thumb_size, width, height, sort, qc_status, qc_done_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'done', datetime('now'))`
+  ).bind(vid, albumId, key, String(form.get('name') || `${vid}.${ext}`).slice(0, 200), VIDEO_TYPES[ext], obj.size, web.size, thumb.size,
+    Number(form.get('width')) || null, Number(form.get('height')) || null, Number(form.get('sort')) || 0).run();
+  return json({ photo: { id: vid } }, 201);
+}
+
 /* ───────────── 올리기 열쇠 API (교회 컴퓨터의 올리기 프로그램) ─────────────
    Authorization: Bearer <DESKTOP_UPLOAD_KEY>. 여기 적은 네 가지만 됩니다: 앨범 목록, 앨범 만들기, 사진 넣기, 다 올렸다고 알리기.
    지우기, 내리기, 이름 고치기, 사람과 설정은 열쇠로 할 수 없습니다. DESKTOP_UPLOAD_KEY 가 없으면 이 길 전체가 닫힙니다. */
@@ -962,7 +1027,7 @@ async function qcApi(parts, method, request, env) {
 
   if (res === 'albums' && id && method === 'GET') {
     const { results } = await env.DB.prepare(
-      'SELECT id FROM photos WHERE album_id = ? ORDER BY sort, created_at'
+      `SELECT id FROM photos p WHERE album_id = ? AND NOT ${IS_VIDEO} ORDER BY sort, created_at`   // 동영상은 검사하지 않음
     ).bind(id).all();
     return json({ photos: results });
   }

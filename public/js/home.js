@@ -61,7 +61,8 @@
   }
 
   // 가운데: 액자 슬라이드쇼. 사진을 자르지 않고 액자에 꽉 차게 보여 주고, 남는 자리는 같은 사진을 흐리게 깔아 채웁니다.
-  function renderFrame({ album, photos }) {
+  function renderFrame({ album, photos: all }) {
+    const photos = stillsOf(all);
     const dept = data.depts.find(d => d.id === album.dept_id);
     // 슬라이드쇼는 앨범의 대표 사진(관리자가 고른 사진, 없으면 첫 사진)부터
     const start = Math.max(0, photos.findIndex(p => p.id === album.cover));

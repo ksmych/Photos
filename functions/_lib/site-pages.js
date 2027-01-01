@@ -44,6 +44,6 @@ function manifest(site) {
     start_url: '/', scope: '/', display: 'standalone', background_color: site.color, theme_color: site.color,
     icons: [icon(192), icon(512)],
     share_target: { action: '/share-target', method: 'POST', enctype: 'multipart/form-data',
-      params: { files: [{ name: 'photos', accept: ['image/*', '.jpg', '.jpeg', '.png', '.heic', '.webp'] }] } },
+      params: { files: [{ name: 'photos', accept: ['image/*', '.jpg', '.jpeg', '.png', '.heic', '.webp', 'video/*', '.mp4', '.mov'] }] } },
   }), { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' } });
 }
